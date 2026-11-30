@@ -1,0 +1,221 @@
+{
+  "html": "<div class=\"uplot u-hz\"><div class=\"u-title\">stacked joined/mixed</div><div class=\"u-wrap\" style=\"width: 400px; height: 300px;\"><div class=\"u-under\" style=\"left: 39px; top: 17px; width: 336px; height: 233px;\"></div><canvas width=\"400\" height=\"300\"></canvas><div class=\"u-over\" style=\"left: 39px; top: 17px; width: 336px; height: 233px;\"><div class=\"u-cursor-x u-off\" style=\"transform: translate(-10px,0px);\"></div><div class=\"u-cursor-y u-off\" style=\"transform: translate(0px,-10px);\"></div><div class=\"u-select\"></div><div style=\"width: 5px; height: 5px; margin-left: -2.5px; margin-top: -2.5px; transform: translate(-10px,-10px);\" class=\"u-cursor-pt u-off\"></div><div style=\"width: 5px; height: 5px; margin-left: -2.5px; margin-top: -2.5px; transform: translate(-10px,-10px);\" class=\"u-cursor-pt u-off\"></div><div style=\"width: 5px; height: 5px; margin-left: -2.5px; margin-top: -2.5px; transform: translate(-10px,-10px);\" class=\"u-cursor-pt u-off\"></div></div><div class=\"u-axis\" style=\"top: 250px; height: 50px; left: 39px; width: 336px;\"></div><div class=\"u-axis\" style=\"left: 12px; width: 27px; top: 17px; height: 233px;\"></div></div><table class=\"u-detail u-legend u-btm u-inline u-live\"><tbody><tr class=\"u-series\"><th><div class=\"u-marker\"></div><div class=\"u-label\">Value</div></th><td class=\"u-value\">--</td></tr><tr class=\"u-series\"><th><div class=\"u-marker\" style=\"border: 2px solid blue; background: rgba(0, 0, 255, 0.3);\"></div><div class=\"u-label\">Value</div></th><td class=\"u-value\">--</td></tr><tr class=\"u-series\"><th><div class=\"u-marker\" style=\"border: 2px solid green; background: rgba(0, 255, 0, 0.3);\"></div><div class=\"u-label\">Value</div></th><td class=\"u-value\">--</td></tr><tr class=\"u-series\"><th><div class=\"u-marker\" style=\"border: 2px solid orange; background: rgba(255, 165, 0, 0.4);\"></div><div class=\"u-label\">Value</div></th><td class=\"u-value\">--</td></tr></tbody></table></div>",
+  "width": 400,
+  "height": 300,
+  "ctxlog": [
+    ["canvas.width", 400],
+    ["canvas.height", 300],
+    ["clearRect", [0, 0, 400, 300]],
+    ["fillStyle", "#000"],
+    [
+      "font",
+      "12px system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"Noto Sans\", sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\""
+    ],
+    ["textAlign", "center"],
+    ["textBaseline", "top"],
+    ["fillText", ["0", 39, 265], ["1", 123, 265], ["2", 207, 265], ["3", 291, 265], ["4", 375, 265]],
+    ["strokeStyle", "rgba(0,0,0,0.07)"],
+    ["lineWidth", 2],
+    ["lineJoin", "round"],
+    ["lineCap", "butt"],
+    ["setLineDash", [[]]],
+    ["beginPath", []],
+    ["moveTo", [39, 250]],
+    ["lineTo", [39, 260]],
+    ["moveTo", [123, 250]],
+    ["lineTo", [123, 260]],
+    ["moveTo", [207, 250]],
+    ["lineTo", [207, 260]],
+    ["moveTo", [291, 250]],
+    ["lineTo", [291, 260]],
+    ["moveTo", [375, 250]],
+    ["lineTo", [375, 260]],
+    ["stroke", []],
+    ["beginPath", []],
+    ["moveTo", [39, 17]],
+    ["lineTo", [39, 250]],
+    ["moveTo", [123, 17]],
+    ["lineTo", [123, 250]],
+    ["moveTo", [207, 17]],
+    ["lineTo", [207, 250]],
+    ["moveTo", [291, 17]],
+    ["lineTo", [291, 250]],
+    ["moveTo", [375, 17]],
+    ["lineTo", [375, 250]],
+    ["stroke", []],
+    ["textAlign", "right"],
+    ["textBaseline", "middle"],
+    ["fillText", ["0", 24, 250], ["2", 24, 211], ["4", 24, 172], ["6", 24, 134], ["8", 24, 95], ["10", 24, 56], ["12", 24, 17]],
+    ["beginPath", []],
+    ["moveTo", [39, 250]],
+    ["lineTo", [29, 250]],
+    ["moveTo", [39, 211]],
+    ["lineTo", [29, 211]],
+    ["moveTo", [39, 172]],
+    ["lineTo", [29, 172]],
+    ["moveTo", [39, 134]],
+    ["lineTo", [29, 134]],
+    ["moveTo", [39, 95]],
+    ["lineTo", [29, 95]],
+    ["moveTo", [39, 56]],
+    ["lineTo", [29, 56]],
+    ["moveTo", [39, 17]],
+    ["lineTo", [29, 17]],
+    ["stroke", []],
+    ["beginPath", []],
+    ["moveTo", [39, 250]],
+    ["lineTo", [375, 250]],
+    ["moveTo", [39, 211]],
+    ["lineTo", [375, 211]],
+    ["moveTo", [39, 172]],
+    ["lineTo", [375, 172]],
+    ["moveTo", [39, 134]],
+    ["lineTo", [375, 134]],
+    ["moveTo", [39, 95]],
+    ["lineTo", [375, 95]],
+    ["moveTo", [39, 56]],
+    ["lineTo", [375, 56]],
+    ["moveTo", [39, 17]],
+    ["lineTo", [375, 17]],
+    ["stroke", []],
+    ["translate", [0.5, 0.5]],
+    ["strokeStyle", "blue"],
+    ["lineWidth", 1],
+    ["fillStyle", "rgba(0, 0, 255, 0.3)"],
+    ["save", []],
+    ["clip", [{"log": [["rect", [38.5, 16.5, 337, 234]]]}]],
+    ["fill", [{"log": [["lineTo", [39, 153], [123, 153], [207, 153], [291, 153], [375, 153], [375, 250], [39, 250]]]}]],
+    ["stroke", [{"log": [["lineTo", [39, 153], [123, 153], [207, 153], [291, 153], [375, 153]]]}]],
+    ["restore", []],
+    ["translate", [-0.5, -0.5], [0.5, 0.5]],
+    ["fillStyle", "#fff"],
+    ["save", []],
+    ["clip", [{"log": [["rect", [35, 13, 344, 241]]]}]],
+    [
+      "fill",
+      [
+        {
+          "log": [
+            ["moveTo", [41, 153]],
+            ["arc", [39, 153, 2, 0, 6.283185307179586]],
+            ["moveTo", [125, 153]],
+            ["arc", [123, 153, 2, 0, 6.283185307179586]],
+            ["moveTo", [209, 153]],
+            ["arc", [207, 153, 2, 0, 6.283185307179586]],
+            ["moveTo", [293, 153]],
+            ["arc", [291, 153, 2, 0, 6.283185307179586]],
+            ["moveTo", [377, 153]],
+            ["arc", [375, 153, 2, 0, 6.283185307179586]]
+          ]
+        }
+      ]
+    ],
+    [
+      "stroke",
+      [
+        {
+          "log": [
+            ["moveTo", [41, 153]],
+            ["arc", [39, 153, 2, 0, 6.283185307179586]],
+            ["moveTo", [125, 153]],
+            ["arc", [123, 153, 2, 0, 6.283185307179586]],
+            ["moveTo", [209, 153]],
+            ["arc", [207, 153, 2, 0, 6.283185307179586]],
+            ["moveTo", [293, 153]],
+            ["arc", [291, 153, 2, 0, 6.283185307179586]],
+            ["moveTo", [377, 153]],
+            ["arc", [375, 153, 2, 0, 6.283185307179586]]
+          ]
+        }
+      ]
+    ],
+    ["restore", []],
+    ["translate", [-0.5, -0.5], [0.5, 0.5]],
+    ["strokeStyle", "green"],
+    ["fillStyle", "rgba(0, 255, 0, 0.3)"],
+    ["save", []],
+    ["clip", [{"log": [["rect", [38.5, 16.5, 337, 234]]]}]],
+    ["fill", [{"log": [["rect", [57, 231, 49, 18], [141, 211, 49, 38], [225, 192, 49, 57]]]}]],
+    ["stroke", [{"log": [["rect", [57, 231, 49, 18], [141, 211, 49, 38], [225, 192, 49, 57]]]}]],
+    ["restore", []],
+    ["translate", [-0.5, -0.5], [0.5, 0.5]],
+    ["fillStyle", "#fff"],
+    ["save", []],
+    ["clip", [{"log": [["rect", [35, 13, 344, 241]]]}]],
+    [
+      "fill",
+      [
+        {
+          "log": [
+            ["moveTo", [83, 231]],
+            ["arc", [81, 231, 2, 0, 6.283185307179586]],
+            ["moveTo", [167, 211]],
+            ["arc", [165, 211, 2, 0, 6.283185307179586]],
+            ["moveTo", [251, 192]],
+            ["arc", [249, 192, 2, 0, 6.283185307179586]]
+          ]
+        }
+      ]
+    ],
+    [
+      "stroke",
+      [
+        {
+          "log": [
+            ["moveTo", [83, 231]],
+            ["arc", [81, 231, 2, 0, 6.283185307179586]],
+            ["moveTo", [167, 211]],
+            ["arc", [165, 211, 2, 0, 6.283185307179586]],
+            ["moveTo", [251, 192]],
+            ["arc", [249, 192, 2, 0, 6.283185307179586]]
+          ]
+        }
+      ]
+    ],
+    ["restore", []],
+    ["translate", [-0.5, -0.5], [0.5, 0.5]],
+    ["strokeStyle", "orange"],
+    ["fillStyle", "rgba(255, 165, 0, 0.4)"],
+    ["save", []],
+    ["clip", [{"log": [["rect", [38.5, 16.5, 337, 234]]]}]],
+    ["fill", [{"log": [["rect", [57, 114, 49, 116], [141, 75, 49, 135], [225, 36, 49, 155]]]}]],
+    ["stroke", [{"log": [["rect", [57, 114, 49, 116], [141, 75, 49, 135], [225, 36, 49, 155]]]}]],
+    ["restore", []],
+    ["translate", [-0.5, -0.5], [0.5, 0.5]],
+    ["fillStyle", "#fff"],
+    ["save", []],
+    ["clip", [{"log": [["rect", [35, 13, 344, 241]]]}]],
+    [
+      "fill",
+      [
+        {
+          "log": [
+            ["moveTo", [83, 114]],
+            ["arc", [81, 114, 2, 0, 6.283185307179586]],
+            ["moveTo", [167, 75]],
+            ["arc", [165, 75, 2, 0, 6.283185307179586]],
+            ["moveTo", [251, 36]],
+            ["arc", [249, 36, 2, 0, 6.283185307179586]]
+          ]
+        }
+      ]
+    ],
+    [
+      "stroke",
+      [
+        {
+          "log": [
+            ["moveTo", [83, 114]],
+            ["arc", [81, 114, 2, 0, 6.283185307179586]],
+            ["moveTo", [167, 75]],
+            ["arc", [165, 75, 2, 0, 6.283185307179586]],
+            ["moveTo", [251, 36]],
+            ["arc", [249, 36, 2, 0, 6.283185307179586]]
+          ]
+        }
+      ]
+    ],
+    ["restore", []],
+    ["translate", [-0.5, -0.5]]
+  ]
+}

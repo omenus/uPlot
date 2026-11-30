@@ -1,0 +1,61 @@
+body[data-bench-demo|="uplot"],
+body[data-bench-demo|="d3"] {
+	margin: 0;
+}
+
+[data-bench-demo|="uplot"] .u-legend.u-inline .u-value {
+	width: 150px;
+	text-align: left;
+}
+
+[data-bench-demo|="d3"] {
+	font: 12px Arial, sans-serif;
+}
+
+[data-bench-demo|="d3"] .chart {
+	position: relative;
+	width: 1920px;
+	height: 600px;
+}
+
+[data-bench-demo|="d3"] .chart :is(canvas, svg) {
+	position: absolute;
+	left: 0;
+	top: 0;
+	width: 1920px;
+	height: 600px;
+}
+
+[data-bench-demo|="d3"] .legend {
+	display: flex;
+	gap: 24px;
+	margin: 8px 55px;
+}
+
+[data-bench-demo|="d3"] .legend span {
+	display: inline-block;
+	min-width: 150px;
+}
+
+[data-bench-demo="chartjs"] .chart-container {
+	position: relative;
+	margin: auto;
+	width: 1920px;
+	height: 600px;
+}
+
+[data-bench-demo="echarts"] #chart,
+[data-bench-demo="flot"] .demo-container,
+[data-bench-demo="dygraphs"] #graphdiv {
+	width: 1920px;
+	height: 600px;
+}
+
+[data-bench-demo="flot"] .demo-placeholder {
+	width: 100%;
+	height: 100%;
+}
+
+[data-bench-demo="dygraphs"] #graphdiv {
+	margin-bottom: 20px;
+}

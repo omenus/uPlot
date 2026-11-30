@@ -1,0 +1,308 @@
+{
+  "html": "<div class=\"uplot u-hz\"><div class=\"u-title\">stacking groups</div><div class=\"u-wrap\" style=\"width: 400px; height: 300px;\"><div class=\"u-under\" style=\"left: 39px; top: 17px; width: 336px; height: 233px;\"></div><canvas width=\"400\" height=\"300\"></canvas><div class=\"u-over\" style=\"left: 39px; top: 17px; width: 336px; height: 233px;\"><div class=\"u-cursor-x u-off\" style=\"transform: translate(-10px,0px);\"></div><div class=\"u-cursor-y u-off\" style=\"transform: translate(0px,-10px);\"></div><div class=\"u-select\"></div><div style=\"width: 5px; height: 5px; margin-left: -2.5px; margin-top: -2.5px; transform: translate(-10px,-10px);\" class=\"u-cursor-pt u-off\"></div><div style=\"width: 5px; height: 5px; margin-left: -2.5px; margin-top: -2.5px; transform: translate(-10px,-10px);\" class=\"u-cursor-pt u-off\"></div><div style=\"width: 5px; height: 5px; margin-left: -2.5px; margin-top: -2.5px; transform: translate(-10px,-10px);\" class=\"u-cursor-pt u-off\"></div><div style=\"width: 5px; height: 5px; margin-left: -2.5px; margin-top: -2.5px; transform: translate(-10px,-10px);\" class=\"u-cursor-pt u-off\"></div></div><div class=\"u-axis\" style=\"top: 250px; height: 50px; left: 39px; width: 336px;\"></div><div class=\"u-axis\" style=\"left: 12px; width: 27px; top: 17px; height: 233px;\"></div></div><table class=\"u-detail u-legend u-btm u-inline u-live\"><tbody><tr class=\"u-series\"><th><div class=\"u-marker\"></div><div class=\"u-label\">Value</div></th><td class=\"u-value\">--</td></tr><tr class=\"u-series\"><th><div class=\"u-marker\" style=\"border: 2px solid blue; background: rgba(0, 0, 255, 0.3);\"></div><div class=\"u-label\">Value</div></th><td class=\"u-value\">--</td></tr><tr class=\"u-series\"><th><div class=\"u-marker\" style=\"border: 2px solid green; background: rgba(0, 255, 0, 0.3);\"></div><div class=\"u-label\">Value</div></th><td class=\"u-value\">--</td></tr><tr class=\"u-series\"><th><div class=\"u-marker\" style=\"border: 2px solid orange; background: rgba(255, 165, 0, 0.4);\"></div><div class=\"u-label\">Value</div></th><td class=\"u-value\">--</td></tr><tr class=\"u-series\"><th><div class=\"u-marker\" style=\"border: 2px solid red; background: rgba(255, 0, 0, 0.3);\"></div><div class=\"u-label\">Value</div></th><td class=\"u-value\">--</td></tr></tbody></table></div>",
+  "width": 400,
+  "height": 300,
+  "ctxlog": [
+    ["canvas.width", 400],
+    ["canvas.height", 300],
+    ["clearRect", [0, 0, 400, 300]],
+    ["fillStyle", "#000"],
+    [
+      "font",
+      "12px system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"Noto Sans\", sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\""
+    ],
+    ["textAlign", "center"],
+    ["textBaseline", "top"],
+    ["fillText", ["0", 39, 265], ["1", 123, 265], ["2", 207, 265], ["3", 291, 265], ["4", 375, 265]],
+    ["strokeStyle", "rgba(0,0,0,0.07)"],
+    ["lineWidth", 2],
+    ["lineJoin", "round"],
+    ["lineCap", "butt"],
+    ["setLineDash", [[]]],
+    ["beginPath", []],
+    ["moveTo", [39, 250]],
+    ["lineTo", [39, 260]],
+    ["moveTo", [123, 250]],
+    ["lineTo", [123, 260]],
+    ["moveTo", [207, 250]],
+    ["lineTo", [207, 260]],
+    ["moveTo", [291, 250]],
+    ["lineTo", [291, 260]],
+    ["moveTo", [375, 250]],
+    ["lineTo", [375, 260]],
+    ["stroke", []],
+    ["beginPath", []],
+    ["moveTo", [39, 17]],
+    ["lineTo", [39, 250]],
+    ["moveTo", [123, 17]],
+    ["lineTo", [123, 250]],
+    ["moveTo", [207, 17]],
+    ["lineTo", [207, 250]],
+    ["moveTo", [291, 17]],
+    ["lineTo", [291, 250]],
+    ["moveTo", [375, 17]],
+    ["lineTo", [375, 250]],
+    ["stroke", []],
+    ["textAlign", "right"],
+    ["textBaseline", "middle"],
+    ["fillText", ["0", 24, 250], ["10", 24, 208], ["20", 24, 167], ["30", 24, 125], ["40", 24, 84], ["50", 24, 42]],
+    ["beginPath", []],
+    ["moveTo", [39, 250]],
+    ["lineTo", [29, 250]],
+    ["moveTo", [39, 208]],
+    ["lineTo", [29, 208]],
+    ["moveTo", [39, 167]],
+    ["lineTo", [29, 167]],
+    ["moveTo", [39, 125]],
+    ["lineTo", [29, 125]],
+    ["moveTo", [39, 84]],
+    ["lineTo", [29, 84]],
+    ["moveTo", [39, 42]],
+    ["lineTo", [29, 42]],
+    ["stroke", []],
+    ["beginPath", []],
+    ["moveTo", [39, 250]],
+    ["lineTo", [375, 250]],
+    ["moveTo", [39, 208]],
+    ["lineTo", [375, 208]],
+    ["moveTo", [39, 167]],
+    ["lineTo", [375, 167]],
+    ["moveTo", [39, 125]],
+    ["lineTo", [375, 125]],
+    ["moveTo", [39, 84]],
+    ["lineTo", [375, 84]],
+    ["moveTo", [39, 42]],
+    ["lineTo", [375, 42]],
+    ["stroke", []],
+    ["translate", [0.5, 0.5]],
+    ["fillStyle", "rgba(0, 0, 255, 0.3)"],
+    ["save", []],
+    ["clip", [{"log": [["rect", [38.5, 16.5, 337, 234]]]}]],
+    ["fill", [{"log": [["lineTo", [39, 229], [123, 229], [207, 229], [291, 229], [375, 229], [375, 250], [39, 250]]]}]],
+    ["restore", []],
+    ["translate", [-0.5, -0.5], [0.5, 0.5]],
+    ["fillStyle", "rgba(0, 255, 0, 0.3)"],
+    ["save", []],
+    ["clip", [{"log": [["rect", [38.5, 16.5, 337, 234]]]}]],
+    ["fill", [{"log": [["lineTo", [39, 146], [123, 217], [207, 246], [291, 238], [375, 208], [375, 250], [39, 250]]]}]],
+    ["restore", []],
+    ["translate", [-0.5, -0.5], [0.5, 0.5]],
+    ["fillStyle", "rgba(255, 165, 0, 0.4)"],
+    ["save", []],
+    [
+      "clip",
+      [{"log": [["rect", [38.5, 16.5, 337, 234]]]}],
+      [{"log": [["lineTo", [39, 146], [123, 217], [207, 246], [291, 238], [375, 208], [375, 17], [39, 17], [39, 146]]]}]
+    ],
+    ["fill", [{"log": [["lineTo", [39, 104], [123, 71], [207, 38], [291, 196], [375, 167], [375, 250], [39, 250]]]}]],
+    ["restore", []],
+    ["translate", [-0.5, -0.5], [0.5, 0.5]],
+    ["fillStyle", "rgba(255, 0, 0, 0.3)"],
+    ["save", []],
+    [
+      "clip",
+      [{"log": [["rect", [38.5, 16.5, 337, 234]]]}],
+      [{"log": [["lineTo", [39, 229], [123, 229], [207, 229], [291, 229], [375, 229], [375, 17], [39, 17], [39, 229]]]}]
+    ],
+    ["fill", [{"log": [["lineTo", [39, 208], [123, 208], [207, 208], [291, 208], [375, 208], [375, 250], [39, 250]]]}]],
+    ["restore", []],
+    ["translate", [-0.5, -0.5], [0.5, 0.5]],
+    ["strokeStyle", "red"],
+    ["lineWidth", 1],
+    ["save", []],
+    ["clip", [{"log": [["rect", [38.5, 16.5, 337, 234]]]}]],
+    ["stroke", [{"log": [["lineTo", [39, 208], [123, 208], [207, 208], [291, 208], [375, 208]]]}]],
+    ["restore", []],
+    ["translate", [-0.5, -0.5], [0.5, 0.5]],
+    ["strokeStyle", "orange"],
+    ["save", []],
+    ["clip", [{"log": [["rect", [38.5, 16.5, 337, 234]]]}]],
+    ["stroke", [{"log": [["lineTo", [39, 104], [123, 71], [207, 38], [291, 196], [375, 167]]]}]],
+    ["restore", []],
+    ["translate", [-0.5, -0.5], [0.5, 0.5]],
+    ["strokeStyle", "green"],
+    ["save", []],
+    ["clip", [{"log": [["rect", [38.5, 16.5, 337, 234]]]}]],
+    ["stroke", [{"log": [["lineTo", [39, 146], [123, 217], [207, 246], [291, 238], [375, 208]]]}]],
+    ["restore", []],
+    ["translate", [-0.5, -0.5], [0.5, 0.5]],
+    ["strokeStyle", "blue"],
+    ["save", []],
+    ["clip", [{"log": [["rect", [38.5, 16.5, 337, 234]]]}]],
+    ["stroke", [{"log": [["lineTo", [39, 229], [123, 229], [207, 229], [291, 229], [375, 229]]]}]],
+    ["restore", []],
+    ["translate", [-0.5, -0.5], [0.5, 0.5]],
+    ["fillStyle", "#fff"],
+    ["save", []],
+    ["clip", [{"log": [["rect", [35, 13, 344, 241]]]}]],
+    [
+      "fill",
+      [
+        {
+          "log": [
+            ["moveTo", [41, 229]],
+            ["arc", [39, 229, 2, 0, 6.283185307179586]],
+            ["moveTo", [125, 229]],
+            ["arc", [123, 229, 2, 0, 6.283185307179586]],
+            ["moveTo", [209, 229]],
+            ["arc", [207, 229, 2, 0, 6.283185307179586]],
+            ["moveTo", [293, 229]],
+            ["arc", [291, 229, 2, 0, 6.283185307179586]],
+            ["moveTo", [377, 229]],
+            ["arc", [375, 229, 2, 0, 6.283185307179586]]
+          ]
+        }
+      ]
+    ],
+    [
+      "stroke",
+      [
+        {
+          "log": [
+            ["moveTo", [41, 229]],
+            ["arc", [39, 229, 2, 0, 6.283185307179586]],
+            ["moveTo", [125, 229]],
+            ["arc", [123, 229, 2, 0, 6.283185307179586]],
+            ["moveTo", [209, 229]],
+            ["arc", [207, 229, 2, 0, 6.283185307179586]],
+            ["moveTo", [293, 229]],
+            ["arc", [291, 229, 2, 0, 6.283185307179586]],
+            ["moveTo", [377, 229]],
+            ["arc", [375, 229, 2, 0, 6.283185307179586]]
+          ]
+        }
+      ]
+    ],
+    ["restore", []],
+    ["translate", [-0.5, -0.5], [0.5, 0.5]],
+    ["strokeStyle", "green"],
+    ["save", []],
+    ["clip", [{"log": [["rect", [35, 13, 344, 241]]]}]],
+    [
+      "fill",
+      [
+        {
+          "log": [
+            ["moveTo", [41, 146]],
+            ["arc", [39, 146, 2, 0, 6.283185307179586]],
+            ["moveTo", [125, 217]],
+            ["arc", [123, 217, 2, 0, 6.283185307179586]],
+            ["moveTo", [209, 246]],
+            ["arc", [207, 246, 2, 0, 6.283185307179586]],
+            ["moveTo", [293, 238]],
+            ["arc", [291, 238, 2, 0, 6.283185307179586]],
+            ["moveTo", [377, 208]],
+            ["arc", [375, 208, 2, 0, 6.283185307179586]]
+          ]
+        }
+      ]
+    ],
+    [
+      "stroke",
+      [
+        {
+          "log": [
+            ["moveTo", [41, 146]],
+            ["arc", [39, 146, 2, 0, 6.283185307179586]],
+            ["moveTo", [125, 217]],
+            ["arc", [123, 217, 2, 0, 6.283185307179586]],
+            ["moveTo", [209, 246]],
+            ["arc", [207, 246, 2, 0, 6.283185307179586]],
+            ["moveTo", [293, 238]],
+            ["arc", [291, 238, 2, 0, 6.283185307179586]],
+            ["moveTo", [377, 208]],
+            ["arc", [375, 208, 2, 0, 6.283185307179586]]
+          ]
+        }
+      ]
+    ],
+    ["restore", []],
+    ["translate", [-0.5, -0.5], [0.5, 0.5]],
+    ["strokeStyle", "orange"],
+    ["save", []],
+    ["clip", [{"log": [["rect", [35, 13, 344, 241]]]}]],
+    [
+      "fill",
+      [
+        {
+          "log": [
+            ["moveTo", [41, 104]],
+            ["arc", [39, 104, 2, 0, 6.283185307179586]],
+            ["moveTo", [125, 71]],
+            ["arc", [123, 71, 2, 0, 6.283185307179586]],
+            ["moveTo", [209, 38]],
+            ["arc", [207, 38, 2, 0, 6.283185307179586]],
+            ["moveTo", [293, 196]],
+            ["arc", [291, 196, 2, 0, 6.283185307179586]],
+            ["moveTo", [377, 167]],
+            ["arc", [375, 167, 2, 0, 6.283185307179586]]
+          ]
+        }
+      ]
+    ],
+    [
+      "stroke",
+      [
+        {
+          "log": [
+            ["moveTo", [41, 104]],
+            ["arc", [39, 104, 2, 0, 6.283185307179586]],
+            ["moveTo", [125, 71]],
+            ["arc", [123, 71, 2, 0, 6.283185307179586]],
+            ["moveTo", [209, 38]],
+            ["arc", [207, 38, 2, 0, 6.283185307179586]],
+            ["moveTo", [293, 196]],
+            ["arc", [291, 196, 2, 0, 6.283185307179586]],
+            ["moveTo", [377, 167]],
+            ["arc", [375, 167, 2, 0, 6.283185307179586]]
+          ]
+        }
+      ]
+    ],
+    ["restore", []],
+    ["translate", [-0.5, -0.5], [0.5, 0.5]],
+    ["strokeStyle", "red"],
+    ["save", []],
+    ["clip", [{"log": [["rect", [35, 13, 344, 241]]]}]],
+    [
+      "fill",
+      [
+        {
+          "log": [
+            ["moveTo", [41, 208]],
+            ["arc", [39, 208, 2, 0, 6.283185307179586]],
+            ["moveTo", [125, 208]],
+            ["arc", [123, 208, 2, 0, 6.283185307179586]],
+            ["moveTo", [209, 208]],
+            ["arc", [207, 208, 2, 0, 6.283185307179586]],
+            ["moveTo", [293, 208]],
+            ["arc", [291, 208, 2, 0, 6.283185307179586]],
+            ["moveTo", [377, 208]],
+            ["arc", [375, 208, 2, 0, 6.283185307179586]]
+          ]
+        }
+      ]
+    ],
+    [
+      "stroke",
+      [
+        {
+          "log": [
+            ["moveTo", [41, 208]],
+            ["arc", [39, 208, 2, 0, 6.283185307179586]],
+            ["moveTo", [125, 208]],
+            ["arc", [123, 208, 2, 0, 6.283185307179586]],
+            ["moveTo", [209, 208]],
+            ["arc", [207, 208, 2, 0, 6.283185307179586]],
+            ["moveTo", [293, 208]],
+            ["arc", [291, 208, 2, 0, 6.283185307179586]],
+            ["moveTo", [377, 208]],
+            ["arc", [375, 208, 2, 0, 6.283185307179586]]
+          ]
+        }
+      ]
+    ],
+    ["restore", []],
+    ["translate", [-0.5, -0.5]]
+  ]
+}

@@ -1,0 +1,1347 @@
+# Benchmarks
+
+The benchmarks compare chart libraries, including their data preparation and sampling or decimation choices.
+The single-chart benchmarks use Chrome Headless Shell, pinned demo dependencies, and `bench/data.json`.
+The separate [dashboard benchmark](#dashboard-benchmark) uses generated data and 20 charts. Its entry point is `bun run bench:dash`.
+
+Unless a section explicitly describes the dashboard, chart configuration and lifecycle details refer to the single-chart workload.
+
+The HTML demos and benchmark import the same `bench/<variant>.mjs` modules.
+The [dependency manifest](../bench/demo-dependencies.mjs) defines the variants, dependency pins, execution order, metadata, and restrictions.
+
+The default suite contains 44 chart variants, including local uPlot and the pinned `uplot-release`.
+A runtime license key adds the optional LightningChart variant.
+No mode runs `idle` automatically. `--variant NAME` selects only that variant.
+Explicit `--variant idle` runs a diagnostic. No timing or memory result subtracts idle measurements.
+
+Sampled and renderer variants share their base adapters.
+G2 WebGL and Google Charts are disabled for benchmarks because of timeouts.
+JSCharting is standalone-only because vendor cleanup retains charts and listeners across samples.
+
+Each module exports `prepData(packed)` and `makeChart(data, host, wait)`.
+The harness uses `destroyChart(chart)` for library-specific cleanup where available.
+`makeChart` returns a chart or a promise that resolves after the library completes initialization.
+Runnable benchmark adapters also export `updateChart(chart, data, host, wait)`.
+The benchmark uses `makeChart` for populated initialization, or optional `makeLifecycleChart(data, host, wait)` for retained update state and readiness.
+`updateChart` returns either nothing or the same chart. Its promise covers library readiness.
+
+The HTML runner still calls `makeChart(data, host, wait)` once with populated data.
+The lifecycle benchmark does not change that demo sequence.
+
+Chart configuration and data preparation have one implementation per library. No HTML parsing or source extraction occurs.
+`scripts/bench-demo-sources.mjs` reads the shared files, and the browser imports each selected module directly.
+`bench/demo-fixture.mjs` and `bench/demo.css` provide shared hosts, markup, and styles.
+`bench/demo-dependencies.mjs` defines central dependency versions and production paths.
+Its `demoModuleDependencies` map lists shared adapter imports for the CLI server. No import extraction occurs.
+`bench/framework-runtime.mjs` defines the React package and peer pins.
+Every HTML demo uses the shared `bench/demo.mjs` to load dependencies and start the demo.
+The benchmark loads cached dependencies and calls the shared functions within its measurement lifecycle.
+
+The standalone HTML pages require an HTTP server because they import ES modules.
+uPlot uses `dist/uPlot.iife.min.js` and `dist/uPlot.min.css`, not source modules.
+The benchmark records SHA-256 hashes of these assets in `runner.sourceSha256`.
+If the assets are missing or source changes need a new bundle, run `npm run build` before the benchmark.
+The benchmark does not rebuild them automatically.
+The uPlot demo and benchmark set `cache: {paths: false}`. Data caching keeps its default behavior.
+Path construction remains measured, but uPlot releases the cached paths after each commit.
+The benchmark checks that uPlot releases series and point paths after drawing.
+
+The other libraries and CDN dependencies use minified production builds.
+Flot uses its published `dist/es5/jquery.flot.js` bundle, which is minified despite its filename and includes the time plugin.
+This bundle also includes other Flot plugins.
+The local Dygraphs date formatter remains demo code, not a third-party library bundle.
+Dependency cache filenames include the package path so source and distribution files cannot share a cache entry.
+Each runnable chart receives 55,550 rows and three data series: 166,650 input points, at 1920 × 600 CSS pixels.
+The runnable demos share a left percentage axis for CPU and RAM, with TCP Out on a right MB axis.
+Both y-axis ranges are automatic. No fixed y-axis bounds force the percentage series to use 0–100.
+DPR defaults to 1.
+
+## Pinned dependencies and chart configuration
+
+The tables record pins from `bench/demo-dependencies.mjs`, `bench/framework-runtime.mjs`, and the adapter comments.
+Google Charts is an exception: frozen version `52` uses a mutable loader and remote packages.
+
+| Variant | Dependency versions |
+| --- | --- |
+| `uplot` | Local production assets in `dist/` |
+| `uplot-release` | `uplot` 1.6.32, production JS and CSS |
+| `chartjs` | `chart.js` 4.6.1, `@date-fns/cdn` 4.4.0, `chartjs-adapter-date-fns` 3.0.0 |
+| `d3`, `d3-minmax`, `d3-svg`, `d3-svg-minmax` | `d3` 7.9.0 |
+| `echarts` | `echarts` 6.1.0 |
+| `flot` | `flot` 4.2.6, `jquery` 3.7.1 |
+| `dygraphs` | `dygraphs` 2.2.2 |
+| `apexcharts`, `apexcharts-sampled` | `apexcharts` 8.4.1, including `dist/features/renderer-canvas.js` |
+| `highcharts`, `highcharts-svg` | `highcharts` 13.1.1, including `modules/boost.js` |
+| `lightweight` | `lightweight-charts` 5.2.1 |
+| `plotly`, `plotly-svg` | `plotly.js-dist-min` 4.1.2 |
+| `canvasjs` | `@canvasjs/charts` 3.17.8 |
+| `zingchart` | `zingchart` 2.9.16-1 |
+| `amcharts`, `amcharts-sampled` | GitHub `amcharts/amcharts5-dist` tag 5.21.4, `index.js` and `xy.js` |
+| `bokeh`, `bokeh-canvas` | `@bokeh/bokehjs` 3.10.1, core, GL, and plotting API bundles |
+| `d3fc`, `d3fc-canvas` | `d3fc` 15.2.13 and `d3` 7.9.0 |
+| `deckgl` | `d3` 7.9.0, then `deck.gl` 9.4.0, `dist.min.js` |
+| `agcharts` | `ag-charts-community` 14.2.0, Community UMD bundle |
+| `vega` | `vega` 6.4.0, `build/vega.min.js` |
+| `scichart` | `scichart` 6.0.14, `index.min.js` and SIMD/non-SIMD WASM assets |
+| `lightningchart` | `@lightningchart/lcjs` 9.0.0, `dist/lcjs.iife.es2019.js` |
+| `billboard` | `billboard.js` 4.1.3, packaged D3 bundle and CSS |
+| `g2` | `@antv/g2` 5.4.8, Canvas bundle |
+| `g2-webgl` | `@antv/g2` 5.4.8, `@antv/g-lite` 2.7.2, `@antv/g-webgl` 2.1.3, production UMD bundles in that order |
+| `syncfusion` | `@syncfusion/ej2-charts` 35.1.41 and its global dependencies |
+| `devextreme`, `devextreme-sampled` | DevExpress 26.1.6, production `dx.viz.js` |
+| `jscharting` | `jscharting` 3.4.0, minified `dist/jscharting.js`, reported build `3.4.0.20230215`. Standalone only. |
+| `kendo` | `@progress/kendo-ui` 2026.3.1015, `umd/kendo.dataviz.min.js`, with jQuery |
+| `chartgpu` | `chartgpu` 0.4.0, production ESM through esm.sh |
+| `anychart`, `anychart-sampled` | `anychart` 9.0.0, core and stock bundles |
+| `fusiontime`, `fusiontime-sampled` | `fusioncharts` 4.2.3, core and timeseries bundles |
+| `googlecharts` | Frozen `52`, `corechart`, mutable `https://www.gstatic.com/charts/loader.js` |
+| `recharts` | `recharts` 3.10.1, `d3-scale` 4.0.2 |
+| `muicharts` | `@mui/x-charts` 9.16.0, `LineChart` entry |
+| `financialcharts` | `react-financial-charts` 2.0.1, `d3-scale` 4.0.2 |
+| `visx` | `@visx/shape`, `@visx/axis`, `@visx/scale`, and `@visx/grid` 4.0.0 |
+
+### Production ESM and remote runtime delivery
+
+The React adapters use production esm.sh entries with exact entry and peer versions, targeting ES2022.
+Recharts, MUI, and visx pin React, React DOM, and `react-is` to 19.3.1.
+React Financial Charts pins those packages to 18.3.1.
+MUI also pins `@mui/material` and `@mui/system` to 9.5.0, `@emotion/react` to 11.14.0, and `@emotion/styled` to 11.14.1.
+
+The CLI integration uses `scripts/bench-module-bundle.mjs` and the existing Rolldown/cache path before browser startup and chart timers.
+It bundles all module dependencies for a variant together. Separate dependency bundles can duplicate React and break shared hooks or context identity.
+The browser imports the resulting local production ESM bundle.
+The cache records dependency URLs, source SHA-256 hashes, byte counts, the bundle hash, and the Rolldown version.
+Version pins identify requested versions. Source hashes identify captured bytes, not a guarantee that CDN output never changes.
+React root creation, component construction, and commits remain inside chart initialization. Dependency loading does not mount a hidden warmup root.
+
+Google Charts loads frozen version `52` and remote `corechart` code through `prepareRuntime()` before chart timers start.
+DataTable construction, ingestion, layout, and drawing remain inside initialization.
+The loader is mutable, and Google can apply critical fixes to frozen releases.
+Network access remains necessary. A cached loader does not make the remote packages fully offline or reproducible.
+Recorded dependency hashes do not establish an immutable Google runtime.
+
+### Renderer configuration
+
+LightningChart uses `@lightningchart/lcjs`.
+amCharts uses the tagged GitHub browser distribution through jsDelivr, not npm entry points that require a bundler.
+
+The modules use these performance choices:
+
+| Variant | Chart configuration |
+| --- | --- |
+| `uplot` | Aligned columns, native pixel-level path reduction, and `cache.paths: false`. |
+| `d3` | Aligned columns and a canvas line generator, without point objects or external sampling. |
+| `d3-minmax` | The same canvas renderer, with streaming min/max reduction at roughly four samples per device pixel. No intermediate sampled arrays. |
+| `d3-svg` | The same aligned columns, scales, ticks, and pixel rounding. Three full-data SVG paths, SVG axes/grid, and an SVG cursor. No sampling or Canvas layer. |
+| `d3-svg-minmax` | The same SVG renderer, with the shared min/max reducer and density threshold. `d3.path()` receives reduced commands and builds SVG path strings. |
+| `chartjs` | Numeric points, `parsing: false`, `normalized: true`, native min/max sampling, and no animation or point markers. |
+| `echarts` | One interleaved typed buffer, explicit dimensions, native min/max sampling, and no animation or point markers. |
+| `flot` | Native XY pairs and canvas lines, with automatic ranges on two y axes. |
+| `dygraphs` | Numeric timestamp rows and `Dygraph.dateTicker`, without per-row Date objects or CSV parsing. |
+| `apexcharts` | Native Canvas addon with `dataReducer.enabled: false`. The pinned scalar-line reducer only supports LTTB. |
+| `apexcharts-sampled` | The same Canvas addon with native LTTB enabled, `targetPoints: 1920`, and `threshold: 3840`. |
+| `highcharts` | Boost with typed data columns. `useGPUTranslations: false` avoids Float32 precision loss for epoch-millisecond timestamps. |
+| `lightweight` | Native line conflation (`enableConflation: true`), two automatic axes, and a custom legend with visibility controls and attribution. |
+| `plotly` | WebGL `scattergl` line traces with typed arrays. |
+| `plotly-svg` | SVG `scatter` line traces with the same typed arrays. Native line simplification keeps its default. |
+| `highcharts-svg` | SVG lines with the same typed data columns and `boost.enabled: false`. |
+| `canvasjs` | Native canvas line chart, without animation or point markers. |
+| `zingchart` | Canvas output, fast mode, `sampling-step: 1`, no trackers, no point markers, and no tooltips. |
+| `amcharts` | `groupData: false` disables date grouping. `minDistance: 0` disables distance-based line simplification. `exactLocationX: true` uses original timestamps. |
+| `amcharts-sampled` | Native date grouping with `groupCount: 1920`, average values, and one-minute, ten-minute, and one-hour intervals. `minDistance: 1`. No `exactLocationX` override. |
+| `bokeh` | WebGL lines, Float64 columns, separate automatic y ranges, and no level-of-detail sampling. Canvas fallback causes an error. |
+| `bokeh-canvas` | The same full Float64 columns and automatic axes, with `output_backend: 'canvas'`. No WebGL contexts. |
+| `d3fc` | WebGL lines and SVG axes. Public `scaleMapper` projects timestamps in double precision before upload. No sampling. |
+| `d3fc-canvas` | Native `seriesCanvasLine`, the same SVG axes and cursor, and full Float64 columns. One-physical-pixel lines, with DPR 1 for validation. No sampling. |
+| `deckgl` | D3 automatic time and independent y axes, with full-data deck.gl `PathLayer` lines. Scaling occurs inside initialization. No sampling. Explicit WebGL2. |
+| `agcharts` | Community Canvas lines, native line aggregation, keyed axes, no point markers, and no Enterprise modules. |
+| `vega` | Canvas lines from one wide dataset, independent y scales, and no sampling or fold transform. |
+| `scichart` | WebGL/WASM lines, Float64 input, native `Auto` resampling (observed MinMax-equivalent), and full native data retention. |
+| `lightningchart` | Progressive Float64 x data, native zoom-dependent grouping, no automatic sorting, and full input retention. |
+| `billboard` | Canvas lines, named columns, native `y`/`y2`, no animation or markers, and `boost.useWorker: false`. |
+| `g2` | Canvas lines from wide rows, shared percentage-scale keys, a separate TCP scale key, explicit `fill: 'none'`, and no animation. |
+| `g2-webgl` | Standalone only. The same G2 configuration with `G.WebGL.Renderer`, three native GPU path checks, and renderer-owned context capture. |
+| `syncfusion` | Canvas lines, Date input, native pixel-tolerance reduction, and no animation or markers. |
+| `devextreme` | Continuous datetime axis, `aggregation: {enabled: false}`, and `synchronizeMultiAxes: false`. |
+| `devextreme-sampled` | Native average aggregation with `aggregationGroupWidth: 1`. The continuous datetime axis and independent value axes remain unchanged. |
+| `jscharting` | Standalone only. Ordinary lines, numeric XY pairs, time axis, independent y axes, and no adapter decimator. |
+| `kendo` | Canvas `scatterLine`, Date-valued XY pairs, independent y axes, and no transitions or markers. |
+| `anychart` | AnyStock, continuous `scatter` time scale, main and scroller grouping disabled, and independent linear y scales. The average mapping remains configured but inactive. |
+| `anychart-sampled` | Native grouping defaults with the same average mapping and `scatter` time scale. The visible scroller remains disabled in both variants. |
+| `fusiontime` | Specialized timeseries renderer, only one-minute bins, average aggregation, and `multiCanvas: false` for both axes in one plot. |
+| `fusiontime-sampled` | Native default calendar bins through omission of `xAxis.binning`. Average aggregation and `multiCanvas: false` remain unchanged. |
+| `googlecharts` | Classic `LineChart`, datetime column, native `targetAxisIndex`, and no startup animation or markers. |
+| `recharts` | SVG lines, public calendar ticks from `d3-scale`, continuous time scale, independent `yAxisId` values, and no animation or markers. |
+| `muicharts` | Community SVG `LineChart`, continuous time scale, independent y axes, and no animation or markers. |
+| `financialcharts` | Canvas lines, continuous `scaleTime()`, `plotFull: true`, and two native Chart contexts at the same origin. |
+| `visx` | Custom SVG composition with native lines, axes, grid, and independent scales. Domain scans and component construction remain inside initialization. |
+
+The standalone `bench/d3-minmax.html` demo and `bun run bench --variant d3-minmax` use the same adapter.
+The SVG equivalent is `bench/d3-svg-minmax.html`, also available through `bun run bench --variant d3-svg-minmax`.
+Both variants use the same reducer, without intermediate sampled arrays. SVG allocates its output path strings.
+
+The reducer scans each series once during rendering and keeps only the current pixel column's first, minimum, maximum, and last values.
+It projects X for each sample and projects Y only for emitted vertices. Null gaps restart the path, including gaps within one column.
+Full-resolution data remains available for cursor lookup and automatic axis ranges.
+Reduction costs belong to chart initialization and updates, not data preparation. This reduction preserves column extrema, not necessarily identical rasterized pixels.
+
+ApexCharts 8.4.1 does not support `dataReducer.name: 'minmax'`.
+Its scalar-line path calls LTTB directly, regardless of a supplied reducer name.
+The base demo disables reduction because LTTB can omit one of two opposite extrema in a bucket.
+For the base variant, the harness checks that all three parsed series contain 55,550 values after initialization, outside the chart timing window.
+The sampled variant enables native LTTB instead. Full input does not imply full processed output.
+No custom decimator, manual plot-width estimate, or second initialization pass replaces the native reducer.
+
+The D3, Plotly, and Highcharts SVG wrappers reuse their original adapters through `makeChartWithOptions`.
+D3 shares preparation, automatic dual-axis ranges, calendar ticks, and pointer/legend behavior between its Canvas and SVG modes.
+SVG path generation and DOM construction remain inside initialization. Cleanup removes listeners and cancels pending cursor frames.
+Each pair loads identical vendor bundles, including the disabled Boost module for `highcharts-svg`.
+Both modes retain automatic y ranges and full input. Preparation and cleanup use the same functions.
+Highcharts Boost also changes data processing and interaction features. This comparison does not isolate only the drawing backend.
+The Bokeh Canvas, d3fc Canvas, and G2 WebGL variants are thin wrappers around shared `makeChartWithOptions` functions.
+Each pair shares preparation, automatic dual axes, cleanup, and all 55,550 rows across three series. No custom sampling reduces the workload.
+
+Bokeh Canvas loads the same core, GL, and plotting API bundles as Bokeh WebGL to control library-load costs.
+The Canvas backend does not create WebGL contexts, despite the loaded GL bundle.
+d3fc Canvas shares the original SVG axes, cursor, and full Float64 columns. Both modes use one-physical-pixel line widths.
+
+The `deckgl` adapter is a deck.gl+D3 composition, not a complete chart API from deck.gl.
+D3 supplies the automatic time scale, calendar ticks, independent percentage and MB scales, SVG axes, grid, legend, and cursor.
+Inside `makeChart()`, D3 scales every point in double precision before the adapter passes screen coordinates to three deck.gl `PathLayer` objects.
+Each path contains all 55,550 points. Path construction, scaling, and native deck.gl tessellation remain inside initialization, not data preparation.
+The adapter applies no sampling. It explicitly creates and supplies a WebGL2 context, without a backend fallback.
+The metadata is `{sampling: 'none', context: 'webgl2', lossy: false}`. These labels describe configuration, not measured visual accuracy.
+
+
+```sh
+bun run bench --variant deckgl
+# Cache-only browser validation after the dependencies are available:
+TEST_DECKGL_BROWSER=1 node scripts/test.mjs --no-coverage test/integration/bench-deckgl-browser.mjs
+```
+
+An explicit deck.gl-only run uses Chrome's default backend unless `--vulkan` is supplied.
+The default Linux suite still requests Vulkan for every worker because it includes ChartGPU.
+
+G2 WebGL loads production UMD bundles in global order `G2`, `G`, then `G.WebGL`.
+Its adapter requires three native GPU line paths and exposes the renderer-owned context through `getWebGLContexts()` without a probe context.
+The harness captures this context and applies its existing completion protocol, including WebGL2 fences.
+
+
+Recharts generates `scaleTime().domain([data[0].time, data[data.length - 1].time]).ticks(12).map(Number)` inside `makeChart()` and supplies public `XAxis.ticks`.
+In Recharts 3.10.1, automatic `niceTicks` applies only to linear scales.
+The adapter supplies calendar ticks through the public API and retains all input rows and data-derived bounds.
+
+The FusionTime base sets `minute: [1]` and empty arrays for `year`, `month`, `day`, `hour`, `second`, and `millisecond` in `xAxis.binning`.
+Average aggregation remains enabled. The current minute-aligned fixture has one observation per bin, so the average does not combine observations.
+Multiple observations within a minute can merge and hide peaks. This configuration does not preserve arbitrary sub-minute data.
+
+These configurations do not provide identical rendering or interaction features.
+Input retention and disabled reducers do not guarantee preservation of every visible feature.
+Other native reduction and grouping can change displayed detail without removing the full input.
+Lightweight Charts uses grouped closing values for lines, not a min/max envelope, and can hide peaks at wide zoom levels.
+Native sampling can also change automatic ranges.
+
+For example, ECharts 6.1.0 min/max sampling ends the visible time range three minutes early for this fixture at DPR 1.
+All 55,550 raw rows remain available. The adapter does not override the range to conceal this behavior.
+These results compare the configured demos, not identical drawing algorithms.
+
+### Sampled variants
+
+The five sampled wrappers enable native reduction through shared `makeChartWithOptions` functions.
+Each pair shares dependency pins, data preparation, automatic dual axes, and cleanup.
+Both variants receive all 55,550 rows across three series. No custom reduction or pre-reduced input replaces the native workload.
+
+
+| Sampled variant | Native configuration | Sampling label |
+| --- | --- | --- |
+| `apexcharts-sampled` | `dataReducer: {enabled: true, targetPoints: 1920, threshold: 3840}` selects the pinned scalar-line LTTB path. | `LTTB (1920)` |
+| `amcharts-sampled` | `groupData: true`, `groupCount: 1920`, and intervals of one minute, ten minutes, and one hour. Series use `valueYGrouped: 'average'` and `minDistance: 1`. The configuration omits `exactLocationX`. | `avg+distance` |
+| `devextreme-sampled` | `aggregation: {enabled: true, method: 'avg'}` and `argumentAxis.aggregationGroupWidth: 1`. | `avg (1px)` |
+| `anychart-sampled` | Native main and scroller grouping defaults, without the base grouping-disable calls. Average mappings and `xScale('scatter')` remain unchanged. The visible scroller stays disabled. | `avg (calendar)` |
+| `fusiontime-sampled` | Omission of `xAxis.binning` selects default calendar bins. Average aggregation remains enabled. The base restricts bins to one minute. | `avg (calendar)` |
+
+LTTB can lose one of two opposite extrema within a bucket. Average aggregation can attenuate or remove peaks.
+Grouping and distance-based simplification can also change timestamps and visible detail.
+Sampling labels describe configured behavior, not an accuracy guarantee or a measured output count.
+Full input retention does not guarantee full native output or visual fidelity.
+
+
+## Data formats
+
+Each preparation function reads the packed input directly and allocates fresh output.
+No adapter rewrites the input, caches prepared data between samples, or removes rows before library initialization.
+
+
+| Library | Prepared representation | Reason |
+| --- | --- | --- |
+| uPlot, D3 | Four aligned numeric arrays | Shared timestamps, without point records. |
+| Highcharts | Four Float64 columns in three data-table configurations | Boost supports typed columns. All tables share the prepared x column. |
+| Plotly | Four Float64 columns | `scattergl` accepts separate x and y arrays. All traces share x. |
+| LightningChart | Four Float64 columns | The progressive dataset API accepts typed columns without row objects. |
+| Bokeh, d3fc | Four Float64 columns | Bokeh uses `ColumnDataSource`. d3fc uses accessors over the columns. |
+| SciChart | Four Float64 columns, with timestamps in seconds | `appendRange()` copies full input into native storage during initialization. |
+| AG Charts Community, Vega | One array of `{time, cpu, ram, tcp}` rows | All three series share the wide dataset. Vega copies rows during initialization before tuple ingestion. |
+| ECharts | One interleaved Float64 buffer | A supported typed-data path, without row objects. Keyed columns are not necessarily faster. |
+| amCharts | One array of `{date, cpu, ram, tcp}` rows | All three series share the prepared records. |
+| Dygraphs | Rows of `[timestamp, cpu, ram, tcp]` | The native numeric format avoids Date allocation and date-input conversion copies. |
+| Chart.js | Three arrays of `{x, y}` | The skipped-parsing and sampling path needs the internal point format. |
+| ApexCharts | Three arrays of `[x, y]` | Native reduction needs explicit x values, unlike scalar series with shared labels. |
+| Flot, ZingChart | Three arrays of `[x, y]` | Ordinary supported XY input, without custom ingestion hooks or index-based time spacing. |
+| CanvasJS | Three arrays of `{x, y}` | The documented point format, with numeric timestamps rather than Date objects. |
+| Lightweight Charts | Three arrays of `{time, value}` | The public `setData()` contract uses point records. |
+| Billboard | Four named columns | Native `data.columns` input shares numeric timestamps. |
+| G2, Recharts, MUI, React Financial Charts, visx | One array of `{time, cpu, ram, tcp}` rows | Shared wide input with numeric millisecond timestamps. |
+| Syncfusion, DevExtreme | Wide rows with Date-valued `time` | Native datetime input. Date allocation remains in preparation. |
+| JSCharting | Three arrays of numeric `[x, y]` pairs | Native point input on a continuous time axis. |
+| Kendo | Three arrays of `[Date, y]` pairs | `scatterLine` preserves calendar spacing without category aggregation. |
+| AnyChart, FusionTime | Rows of `[timestamp, cpu, ram, tcp]` | Native table input. FusionTime copies rows during initialization before DataStore adds row identifiers. |
+| Google Charts | Rows of `[Date, cpu, ram, tcp]` | DataTable construction and ingestion remain inside initialization. |
+
+Each four-column Float64 representation contains 1,777,600 bytes of numeric data, excluding wrappers and library allocations.
+Columnar preparation does not imply zero-copy initialization.
+Highcharts copies columns internally. Plotly converts date-axis data and allocates rendering structures.
+Library-owned copies remain part of the measured initialization and memory costs.
+
+The adapters retain automatic y ranges and original timestamp values.
+Dygraphs uses the public date ticker to preserve calendar ticks with numeric timestamps.
+
+Normal chart and legend construction still creates DOM elements inside initialization.
+
+The amCharts static-logo override uses a private API to stop its entrance animation.
+It preserves the logo and link, but needs a version and license review before publication.
+Interaction features still differ: ZingChart disables trackers and tooltips, while other adapters provide different hover and legend behavior.
+Highcharts completion awaits its Boost canvas events, not a guarantee that all deferred hover-tree work has finished.
+These limits prevent a claim of identical output or interaction costs across libraries.
+
+### API references
+
+These references describe the supported data formats and configuration:
+
+- [uPlot data contract](../docs/README.md#data-format) and [D3 canvas line generators](https://d3js.org/d3-shape/line#line_context).
+- [Chart.js performance](https://www.chartjs.org/docs/latest/general/performance.html) and [sampling requirements](https://www.chartjs.org/docs/latest/configuration/decimation.html).
+- [ECharts dataset formats](https://echarts.apache.org/handbook/en/concepts/dataset/) and [6.1.0 typed-data implementation](https://github.com/apache/echarts/blob/6.1.0/src/data/helper/dataProvider.ts).
+- [Flot data and axis API](https://www.flotcharts.org/flot/docs/API/) and [Dygraphs native formats](https://dygraphs.com/data.html).
+- [ApexCharts canvas renderer](https://apexcharts.com/docs/options/chart/renderer/) and [8.4.1 data-reduction implementation](https://cdn.jsdelivr.net/npm/apexcharts@8.4.1/src/modules/Data.js).
+- [Highcharts Boost guidance](https://www.highcharts.com/docs/advanced-chart-features/boost-module) and [Plotly initialization API](https://plotly.com/javascript/plotlyjs-function-reference/).
+- [CanvasJS data formats](https://canvasjs.com/docs/charts/basics-of-creating-html5-chart/working-with-data/) and [Lightweight Charts time-scale configuration](https://tradingview.github.io/lightweight-charts/docs/api/interfaces/TimeScaleOptions).
+- [amCharts grouping guidance](https://www.amcharts.com/docs/v5/charts/xy-chart/axes/date-axis/#Performance_implications).
+- [LightningChart 9 declarations](https://cdn.jsdelivr.net/npm/@lightningchart/lcjs@9.0.0/dist/lcjs.d.ts).
+
+LightningChart runtime validation requires a valid user-supplied key. API checks alone do not establish a successful browser run.
+
+## License and availability limits
+
+Runnable code does not establish permission for every use. The applicable vendor terms remain separate from benchmark configuration.
+
+| Library | Terms relevant to these demos |
+| --- | --- |
+| ApexCharts | Custom Community, Commercial, and OEM terms, not MIT. The competing-product restriction requires review for use in this repository. |
+| Highcharts | Proprietary license terms. |
+| CanvasJS | Branded noncommercial or evaluation use. Commercial use requires a license. |
+| ZingChart | Branded evaluation distribution. The demo supplies no license keys. |
+| amCharts | Linkware terms require the original license and prohibit disabling, hiding, or altering the branding link. The demo retains the logo and link, but removes its entrance animation. |
+| Lightweight Charts | Apache-2.0 with attribution requirements. The demo retains the attribution logo and adds a TradingView notice and link. |
+| Plotly | MIT. |
+| AG Charts Community | MIT Community bundle only. No Enterprise modules. |
+| Vega | BSD-3-Clause. |
+| SciChart | Vendor Community startup or a supplied runtime key. Vendor technical checks and branding remain intact. |
+| LightningChart | Vendor-issued runtime key required. Vendor technical checks and branding remain intact. |
+
+The adapters retain vendor technical checks, evaluation notices, and license branding.
+Successful browser rendering does not establish license or publication permission for Syncfusion, DevExtreme, JSCharting, Kendo, AnyChart, or FusionTime.
+DevExtreme evaluation warnings remain visible. Licensed v26.1 use requires the appropriate vendor runtime key.
+The adapters do not remove branding to improve timing or appearance.
+
+The harness retains vendor license enforcement.
+Publication remains the user's decision. This documentation states no legal conclusion and claims no vendor agreement or publication permission.
+
+### JSCharting benchmark restriction
+
+The adapter and `bench/JSCharting.html` remain available, with the pinned source `https://cdn.jsdelivr.net/npm/jscharting@3.4.0/dist/jscharting.js`.
+Build `3.4.0.20230215` becomes ready correctly, but vendor `destroy()` retains charts and listeners.
+The references include a global validate queue, window pointer listeners, and anonymous `beforeprint`/`afterprint` listeners.
+
+
+`benchmarkRestrictions` blocks repeated samples. The default suite emits an explicit JSCharting skip, and explicit benchmark selection fails.
+
+
+### LightningChart and SciChart runtime configuration
+
+Do not commit license keys or put them in manifests, reports, or shared command examples.
+Supply these environment variables through your local environment or secret manager:
+
+| Variable | Value |
+| --- | --- |
+| `LIGHTNINGCHART_LICENSE` | Required vendor-issued LightningChart runtime key |
+| `LIGHTNINGCHART_LICENSE_INFORMATION` | Optional JSON containing vendor-required license metadata |
+| `SCICHART_LICENSE` | Optional SciChart runtime key. Without it, the adapter calls the vendor's `UseCommunityLicense()`. |
+
+With `LIGHTNINGCHART_LICENSE`, the default suite includes LightningChart after the default chart variants.
+Without a key, the suite reports an explicit LightningChart skip. Explicit selection without a key fails the availability check.
+
+To select only LightningChart, use:
+
+```sh
+npm run bench -- --variant lightningchart
+```
+
+The harness supplies the license configuration to the browser through CDP before tracing starts.
+The manifest and report JSON contain no supplied license secrets.
+Vendor license validation can require network access. A local dependency cache does not guarantee offline operation or prevent vendor network traffic.
+
+For a standalone demo, supply `globalThis.benchmarkLightningChartOptions` before `runDemo('lightningchart')`.
+The object requires `license`, with optional `licenseInformation`. There is no fabricated key or automatic Community fallback for LightningChart 9.
+SciChart accepts `globalThis.benchmarkSciChartOptions.runtimeLicenseKey`. Its Community path does not bypass vendor validation or branding.
+
+## Dashboard benchmark
+
+From the repository root, run the dashboard benchmark:
+
+```sh
+bun run bench:dash
+```
+
+The package script selects `--dashboard --gpu`. The default mode combines trace timings and process memory on the same samples.
+Bun forwards arguments directly, without an extra `--` separator.
+
+| Command | Purpose |
+| --- | --- |
+| `bun run bench:dash --trace` | Trace only |
+| `bun run bench:dash --memory` | Process memory only |
+| `bun run bench:dash --raf` | Untraced rAF latency only |
+| `bun run bench:dash --variant uplot` | Local uPlot only |
+| `bun run bench:dash --variant chartjs --dpr 2` | Chart.js only, at DPR 2 |
+| `bun run bench:dash --variant idle` | Explicit idle diagnostic only |
+| `bun run bench:dash --verbose` | Include trace thread columns in the table |
+| `bun run bench:dash --summarize-only` | Recompute the saved combined summary without Chrome |
+| `bun run bench:dash --no-vulkan` | Disable automatic Vulkan selection, but retain `--gpu` |
+
+`--trace --memory` explicitly selects combined mode. `--raf` cannot combine with either flag.
+`--summarize-only` also accepts the measurement flags and `--verbose`. It uses the saved DPR and rejects `--dpr` and `--variant`.
+
+Combined and memory-only modes require Linux `/proc`.
+The existing backend policy applies: Linux suites with ChartGPU automatically request Vulkan for every selected variant.
+Focused runs without ChartGPU use the default Chrome backend unless `--vulkan` selects Vulkan explicitly.
+
+The dashboard contains 20 independent charts in four columns and five rows, without gaps.
+Each tile measures 480 × 216 CSS pixels. The grid fills the 1920 × 1080 CSS viewport.
+Each chart has five same-unit signals on one Y axis and 300 rows per series: 30,000 points across the dashboard.
+
+`bench/dashboard/common.mjs` generates deterministic, independent inputs. It does not use the original packed data.
+The lifecycle validates and freezes the canonical frames at fixture load, before session capture and baselines.
+In memory modes, the blank checkpoint precedes fixture load.
+Charts have no point markers or animation. Adapters use native legends where available and small custom legends where necessary.
+
+Every mode uses three warmup sessions and seven measured sessions per variant.
+`small-init` creates all charts with the first and last source rows, so the two-row input retains the full time range.
+`data-update` updates those same charts to 300 rows. There is no resize or hover operation.
+
+Tile operations start as one asynchronous batch, not a sequence of per-chart readiness waits.
+Each operation has one shared five-second watchdog for all 20 tiles, including preparation and settling.
+Post-update GC/live and final destruction each have a separate five-second budget.
+
+Markers cover the whole dashboard. Host creation belongs to initialization, while input preparation occurs outside chart markers.
+Trace columns describe tracked host-thread work, not per-chart averages or true exclusive CPU time.
+The `gpu ms` column does not measure hardware GPU execution time. The `jsMs` field describes elapsed readiness, including asynchronous waits.
+
+Trace timings use means after warmups. Memory and rAF statistics retain minima.
+
+Deep native-data validation requires explicit `benchmarkLifecycle.validate()` calls in separate diagnostic fixtures.
+Neither capture nor preflight calls this method. This separation prevents validation-only allocations from contaminating peak memory.
+Capture retains page/grid geometry checks, checks for 20 distinct chart handles, and graphics-health checks.
+Trace and memory modes also retain graphics completion checks.
+
+Memory uses the existing `through-update-v1` lifecycle.
+Each fresh browser supplies its own settled, post-GC `/blank` checkpoint before library or fixture load.
+The blank checkpoint uses the same viewport, DPR, and trace mode as the chart samples.
+Adjusted retained and peak memory subtract only this blank checkpoint. Library and fixture overhead remain included.
+
+Peak covers initialization, preparation, and update through the post-update GC/live checkpoint.
+All 20 charts and their full prepared inputs remain alive at `live`.
+There is no post-update polling phase, cleanup snapshot, or cleanup GC. Normal chart destruction still occurs.
+No process reads or forced GC occur after `live`.
+
+There are 45 matched dashboard variant modules: 44 default variants plus license-gated LightningChart.
+They reuse pinned vendors, native updates, cleanup, readiness helpers, and the existing React helpers where applicable.
+The suite skips `g2-webgl`, `googlecharts`, `jscharting`, and unlicensed LightningChart.
+
+Highcharts retains native Boost thresholds and uses SVG at 300 rows. Its dashboard metadata records SVG rather than WebGL.
+
+DevExtreme, Syncfusion, and Kendo license banners can obscure charts. The harness does not hide or dismiss these banners.
+
+Reports contain the `dashboard-v1` workload snapshot, including chart count, series count, row count, grid dimensions, and tile size.
+All modes reject mixed single-chart/dashboard reports and different dashboard dimensions. Saved summaries use the same checks.
+Dashboard reports use separate filenames, as described under [Saved results](#saved-results).
+
+The [dashboard README](../bench/dashboard/README.md) describes adapter constraints, virtual WebGL, and the dashboard protocol.
+
+## Commands
+
+Run the combined trace and process-memory single-chart benchmark:
+
+```sh
+npm run bench
+```
+
+To include `main ms` and `gpu ms` in the live table, use:
+
+```sh
+npm run bench -- --verbose
+```
+
+`--verbose` defaults to false. It changes only the table, not the measurements, full rows, or saved JSON.
+The flag applies to live tables and saved summaries. Memory-only and rAF-only tables have no `main ms` or `gpu ms` columns.
+
+For separate measurements, use:
+
+```sh
+npm run bench:trace
+npm run bench:memory
+npm run bench:raf
+```
+
+| Command | Measurements |
+| --- | --- |
+| `bench` | Trace timings and process memory on the same chart samples |
+| `bench:trace` | Trace timings, without process polling or forced GC |
+| `bench:memory` | Process memory, without tracing |
+| `bench:raf` | Untraced next-rAF latency, without process polling or forced GC |
+
+There is no JS-heap benchmark or heap-usage sampling.
+The memory modes still use CDP to request GC and identify process roles.
+Process memory values come from Linux `/proc/<pid>/smaps_rollup`.
+
+### Browser updates
+
+Before each suite, the runner checks the [Chrome for Testing Stable metadata](https://googlechromelabs.github.io/chrome-for-testing/last-known-good-versions.json).
+An unchanged release reuses the cached executable.
+For a changed release, the runner removes obsolete browser directories, then downloads and extracts the new Chrome Headless Shell.
+The cache is `node_modules/.cache/uplot-bench`. Unrelated cache files remain unchanged.
+All workers inherit the same executable for that suite. The legend and Chrome canvas-sprite benchmarks use the same update policy.
+
+A failed Stable lookup stops the run without a stale-cache fallback.
+A failed replacement leaves no fallback browser after removal of the old release.
+`CHROME_BIN` selects an explicit executable and skips update checks and cache cleanup.
+Cache-only integration tests use this override or the newest installed shell. They never download a browser.
+Help and saved-summary commands do not check for updates.
+
+To update the browser without a benchmark, run:
+
+```sh
+npm run bench -- --install-only
+```
+
+Reports retain the actual browser version and launch arguments.
+Results from separate runs can use different browser versions. Browser updates can change timing, memory, or graphics behavior.
+Historical reproduction scripts under `docs/investigations` retain their original version requirements. Automatic cache cleanup can remove those versions.
+
+### Headless Shell and GPU rendering
+
+The harness retains Headless Shell rather than full Chrome for Testing with `--headless`.
+Both use Chromium's Blink, V8, Skia, Viz, ANGLE, and Dawn components. Shell replaces the Chrome browser layer, not these engines.
+The smaller shell is suitable for these chart workloads. Shared components do not guarantee identical timing or memory results.
+
+A source review of release `156.0.8078.80` found equivalent default graphics selection on Linux:
+
+- Without `--enable-gpu`, `--use-gl`, or `--use-angle`, both select ANGLE's `swiftshader-webgl` software configuration.
+- `--enable-gpu` bypasses that default in both. Hardware availability, drivers, blocklists, and backend selection still determine acceleration.
+- `--enable-features=Vulkan` alone does not bypass the software default. The harness also supplies `--enable-gpu` for Vulkan runs.
+- Shell creates a compositor without the forced-software setting. Both use Ozone's headless platform on Linux.
+- Shell's external frame control is disabled by default. This harness does not enable virtual time or manual frame control.
+
+Full Chrome and Shell differ in browser services, window integration, and field-trial initialization.
+Feature trials can change graphics decisions, including GPU rasterization. Matching versions and GPU flags alone does not guarantee matching feature configuration.
+Neither headless implementation measures physical display presentation.
+
+`--use-angle=vulkan` selects the ANGLE backend. It is not interchangeable with `--enable-features=Vulkan`.
+WebGPU uses Dawn and has its own adapter selection. A GPU process alone does not prove hardware Canvas, WebGL, or WebGPU acceleration.
+The reports retain Chrome system information for the observed configuration. Requested backend metadata describes only the request.
+No performance comparison supports these source-based conclusions. No browser benchmark ran for this review.
+
+Release sources: [Shell startup](https://github.com/chromium/chromium/blob/156.0.8078.80/headless/lib/headless_content_main_delegate.cc),
+[Chrome headless startup](https://github.com/chromium/chromium/blob/156.0.8078.80/chrome/browser/headless/headless_mode_init.cc),
+[GL selection](https://github.com/chromium/chromium/blob/156.0.8078.80/ui/gl/gl_implementation.cc),
+[Shell compositor](https://github.com/chromium/chromium/blob/156.0.8078.80/headless/lib/browser/headless_window_tree_host.cc),
+[Shell field trials](https://github.com/chromium/chromium/blob/156.0.8078.80/headless/lib/browser/headless_field_trials.cc),
+[Chrome field trials](https://github.com/chromium/chromium/blob/156.0.8078.80/chrome/browser/metrics/chrome_feature_list_creator.cc).
+
+### Device pixel ratio
+
+To select a different DPR, append `-- --dpr NUMBER`:
+
+```sh
+npm run bench -- --dpr 2
+```
+
+For the full default suite with Bun, run:
+
+```sh
+bun run bench
+```
+
+ChartGPU is part of the default suite. On Linux, runs that include ChartGPU automatically request Vulkan.
+The harness adds `--enable-gpu` and `--enable-features=Vulkan` to every selected worker.
+Vulkan reports and traces use separate filenames from default-backend results.
+Other platforms and single-variant runs without ChartGPU retain Chrome's default backend unless explicitly overridden.
+ChartGPU still requires hardware WebGPU. Automatic Vulkan selection cannot supply missing GPU access or driver support.
+
+To run only ChartGPU, use:
+
+```sh
+bun run bench --variant chartgpu
+```
+
+`--vulkan` explicitly requests Vulkan on any platform. `--no-vulkan` disables automatic Vulkan selection without disabling `--gpu`.
+These flags cannot be combined. A focused run of another library needs `--vulkan` to match a Linux default-suite run.
+
+### Compare sampled and base variants
+
+For a comparison with the full Linux suite, use `--vulkan` for both variants.
+Each command selects only the named variant. These commands do not change the five-second sample budget.
+
+```sh
+npm run bench -- --variant apexcharts --vulkan
+npm run bench -- --variant apexcharts-sampled --vulkan
+npm run bench -- --variant amcharts --vulkan
+npm run bench -- --variant amcharts-sampled --vulkan
+npm run bench -- --variant devextreme --vulkan
+npm run bench -- --variant devextreme-sampled --vulkan
+npm run bench -- --variant anychart --vulkan
+npm run bench -- --variant anychart-sampled --vulkan
+npm run bench -- --variant fusiontime --vulkan
+npm run bench -- --variant fusiontime-sampled --vulkan
+```
+
+For a comparison with Chrome's default backend, omit `--vulkan` from both commands in a pair.
+Focused runs without ChartGPU do not automatically select Vulkan. Reports from different requested backends are not equivalent comparisons.
+
+## Library scope and progress
+
+The default suite runs the 44 chart variants in `benchmarkVariants` from `bench/demo-dependencies.mjs`.
+No mode adds an automatic idle run.
+
+LightningChart follows these libraries when `LIGHTNINGCHART_LICENSE` supplies a runtime key.
+Without that key, the suite records an explicit skip rather than an empty benchmark row.
+Each variant uses a fresh browser with only its library and required demo dependencies.
+Adjusted memory uses each browser's own blank checkpoint and requires no separate idle report.
+The main table omits the explicit idle diagnostic.
+
+Each library has 3 warmup sessions and 7 measured sessions.
+Each session creates a two-point chart, updates it with the full dataset, then resizes it to 1200×400.
+Supported variants then measure ten mouse moves with 50 ms between each acknowledgment and the next move.
+
+The benchmark retains its rendering-settling waits and command timeouts.
+An interactive terminal shows one table that updates in place after each library finishes.
+All implementations of a library stay together in the table.
+Trace and combined tables rank each library group by its lowest implementation-level mean `update ms`, before display rounding.
+Within each group, implementations appear from fastest to slowest. Failed or unavailable implementations appear last within their group.
+rAF tables use `next rAF ms` for both group and implementation order. Memory-only tables retain execution order, with library groups together.
+Groups without a finite timing appear last in timed tables. Ties retain execution order, or first-seen order for reports without an execution list.
+Saved summaries use the same ordering. Display order does not change execution order or raw report order.
+The current progress status appears below the table.
+Worker output is captured and shown only on failure, so it cannot interrupt the table.
+Redirected output contains plain-text progress and one final table, without cursor-control sequences.
+Interactive terminals always receive the incremental table, regardless of their reported width or height.
+Oversized tables can leave earlier rows in scrollback because cursor movement cannot erase that region.
+After a terminal resize, the display starts a fresh block to avoid erasing unrelated output.
+The suite saves partial results after each selected variant.
+A failed run keeps its completed results and marks the suite report incomplete.
+
+To select only Chart.js, use:
+
+```sh
+npm run bench -- --variant chartjs
+```
+
+`benchmarkVariants` in `bench/demo-dependencies.mjs` controls execution order.
+`benchmarkRestrictions` excludes G2 WebGL, Google Charts, and JSCharting without disabling their standalone demos.
+Explicit benchmark selection also rejects these variants and reports the reason.
+`chartgpu` is also selectable. `lightningchart` requires a runtime key.
+
+To run the idle diagnostic without a chart variant, use:
+
+```sh
+npm run bench -- --variant idle
+```
+
+The diagnostic is optional in every mode. It does not supply an offset for memory subtraction.
+
+Default suite reports include the skipped variants and their reasons.
+
+### ChartGPU demo and default-suite benchmark
+
+[`bench/ChartGPU.html`](../bench/ChartGPU.html) uses the shared runner and pinned `chartgpu` 0.4.0 production ESM through esm.sh.
+The published package exports `version: '1.0.0'`, despite the 0.4.0 dependency pin. Saved dependency provenance identifies the loaded package.
+The adapter retains all 55,550 rows in typed columns, with native time and independent percentage/TCP axes.
+It uses `sampling: 'none'`, `performance.lod: 'strict'`, no animation, default antialiasing, and one-physical-pixel lines.
+Time ticks use native duration steps, not true calendar-month boundaries.
+
+Each chart creates its own WebGPU device during initialization.
+Lifecycle updates retain that chart and device. Sessions do not share an adapter-owned device cache.
+The adapter submits its first frame in external mode, awaits the submission microtask, then awaits `queue.onSubmittedWorkDone()`.
+It then enables automatic rendering for interaction. Cleanup disposes the chart and destroys its owned device.
+These completion checks do not measure hardware GPU execution time or establish browser presentation completion.
+
+The benchmark checks every adapter-exposed device queue after settling, with a one-second completion bound inside the five-second sample deadline.
+It records per-sample `webgpu` status and rejects device loss, GPU errors, incomplete queues, and failed cleanup.
+No probe devices or pixel readbacks enter the benchmark. The rAF mode adds no post-render fence but retains the adapter's initial queue wait.
+
+For the standalone demo, open `bench/ChartGPU.html` through localhost or HTTPS in a hardware-WebGPU-capable browser.
+The page downloads the pinned module from esm.sh.
+
+For the cache-only browser smoke, first cache the pinned module:
+
+```sh
+node --input-type=module -e 'import {bundleModuleDependencies} from "./scripts/bench-module-bundle.mjs"; import {demoDependencies} from "./bench/demo-dependencies.mjs"; await bundleModuleDependencies(demoDependencies.chartgpu, {cacheDir: ".cache/benchmarks/framework-modules"});'
+```
+
+Then run the opt-in test:
+
+```sh
+TEST_CHARTGPU_BROWSER=1 node scripts/test.mjs --no-coverage test/integration/bench-chartgpu-browser.mjs
+```
+
+For the Vulkan configuration, run:
+
+```sh
+TEST_CHARTGPU_BROWSER=1 TEST_CHARTGPU_VULKAN=1 node scripts/test.mjs --no-coverage test/integration/bench-chartgpu-browser.mjs
+```
+
+This smoke-test opt-in adds `--enable-features=Vulkan`. The benchmark harness selects Vulkan automatically for Linux runs that include ChartGPU.
+Results from different requested backends are not equivalent comparisons.
+
+The test requires the existing cached Chrome. It probes hardware before it loads vendor modules.
+With a hardware adapter, it checks fresh 200-row and 55,550-row charts, with a hard five-second limit per sample.
+The sample limit includes preparation, GPU completion, and cleanup. The test does not produce ranked benchmark results.
+
+## Timing and memory protocol
+
+### Lifecycle phases
+
+The benchmark measures three operations on one retained chart, plus hover for supported variants:
+
+1. `small-init`: Create the chart-specific host and the chart with two points per series, from the first and last fixture rows.
+2. `data-update`: Replace that input with the full dataset: 55,550 rows and 166,650 total series points.
+3. `resize`: Resize the same chart from 1920×600 to 1200×400, without replacing its data.
+4. `hover-10`: Move the mouse over ten distinct datapoints, with CPU, RAM, and TCP Out as alternating targets.
+
+Each session starts with a new small chart. It never shrinks a full chart before measurement.
+The small fixture preserves the full timestamp range. Y-axis ranges remain automatic and can change during the update.
+
+Initialization and data update call the shared `prepData` function separately. The small and full inputs have different references, lengths, and contents.
+Resize and hover retain the full input and record zero data-preparation time.
+Hover target preparation includes geometry reads outside its marker window. The `prep ms` column still measures only full-data conversion.
+The harness uses the original full fixture without a packed copy or synthetic value changes.
+JSON parsing and small-fixture selection occur outside the preparation and chart timers.
+The `prep ms` column measures full-data conversion. Small-data preparation remains in the initialization phase's JSON record.
+Adapters copy data where necessary to protect caller input from library mutation.
+
+A session retains the chart, framework root, and available graphics resources across operations.
+Memory-enabled sessions force GC after the settled data update, before resize. No forced GC occurs between initialization and data update.
+The update includes buffer growth, geometry allocation, and work that the library defers until it receives substantial data.
+This protocol measures small-to-full population, not steady-state full-to-full replacement or direct populated startup.
+
+Each session contains three independent marker windows, or four with hover. Reports retain `phase: 'chart-population'` and `resizeProtocol: 'retained-resize-v1'`.
+The `lifecycle.resizeSize` field records `{width: 1200, height: 400}`.
+Reports require `hoverProtocol: 'hover-ten-v3'` and store the supported variants in `hover.variants`.
+The hover snapshot requires `count: 10` and numeric `intervalMs: 50`.
+The report stores each window in `samples[].phases`. The outer sample describes the full-data update and holds memory observations through the post-update `live` checkpoint.
+Memory-enabled reports require `memoryProtocol: 'through-update-v1'`.
+Timing analyzers expose all operation summaries in `phaseGroups`. Their ordinary `groups` contain update results only.
+
+The HTML demos still construct directly with the full dataset.
+
+Saved reports require `phase: 'chart-population'` and `initProtocol: 'settled-work-v1'`.
+Initialization includes chart-specific DOM setup. Trace modes measure initialization work across the full window.
+Single-chart reports also require `resizeProtocol: 'retained-resize-v1'` and `hoverProtocol: 'hover-ten-v3'`, including memory-only reports.
+Saved summaries require matching hover capability lists and interval snapshots.
+The `dashboard-v1` workload uses only `small-init` and `data-update`, without resize or hover protocols.
+Trace reports require `accountingProtocol: 'thread-work-gc-v2'`. Memory reports require `memoryProtocol: 'through-update-v1'`.
+
+
+### Resize adapter contract
+
+Each runnable adapter exports `resizeChart(chart, {width, height}, host, wait)`.
+The hook retains the chart and source data. It returns `undefined` or the same chart, directly or through a promise.
+A replacement chart causes the benchmark to fail.
+
+The harness changes the host dimensions inside the resize markers, before the adapter call.
+The adapter resizes its internal containers, native surfaces, scales, and axes through the library API or retained component state.
+Existing title and margin conventions remain unchanged. The browser viewport remains 1920×900.
+Fixed sampling targets remain unchanged, but pixel-dependent geometry can change with the width.
+
+Async adapters await a fresh completion signal for the resized chart. Existing SVG paths alone do not establish completion.
+FusionTime waits for `resized`, rather than its data-update `renderComplete` event. SciChart waits for a fresh, settled CPU `rendered` event.
+React adapters retain the root and await geometry for the new dimensions. ChartGPU waits for command submission and queue completion.
+The harness then applies the same settling and graphics completion checks as data updates.
+
+### Hover protocol and adapter contract
+
+In trace modes, `hover10 ms` measures cumulative work for ten mouse moves, not the average cost of one hover.
+The hover phase follows resize, so it uses the full dataset at 1200×400.
+The pointer starts outside the chart. Chrome receives trusted `Input.dispatchMouseEvent` mouse moves at data-derived coordinates through `scripts/benchmarks-mouse.mjs`.
+The benchmark never calls a tooltip API or dispatches synthetic DOM events to bypass normal hit testing.
+
+The ten targets span the time range and cycle through series indices `0, 1, 2`.
+One browser binding sends all ten coordinate targets to Node.
+Node sends ten `Input.dispatchMouseEvent` calls in order.
+After each of the first nine CDP acknowledgments, Node waits 50 ms before the next dispatch.
+These nine waits give at least 50 ms between moves. There is no catch-up schedule or wait after the tenth acknowledgment.
+
+After the tenth CDP acknowledgment, Node sends one browser `Runtime.evaluate` completion acknowledgment.
+The measured sequence has no per-point renderer timer, renderer acknowledgment, or rAF.
+
+Hover phases still record `hover: {count: 10, intervalMs: 50}` without verification evidence.
+No value verification or harness DOM/canvas reads occur in this measured sequence.
+
+The entire sequence uses one marker window.
+After the batch completion acknowledgment, the window includes two rAF callbacks, a 200 ms wait, and graphics completion checks.
+Trace totals include observed layout, paint, raster, compositor, GPU-process, and GC work within this window.
+
+Batching reduces input-bridge overhead but does not eliminate it. Browser work for the binding, input dispatch, and completion acknowledgment remains in the window.
+Node scheduling is outside measured browser threads. Idle spacing does not count as thread work. The benchmark uses no CPU profiling.
+
+rAF wall latency includes at least 450 ms of spacing plus input-bridge and timer overhead.
+It excludes the final settling interval and graphics fences.
+These completion checks do not establish compositor presentation or coverage of every worker and delayed task.
+
+Supported adapters export `getHoverPlan(chart, input, host)`.
+This read-only preparation hook returns ten viewport targets and a diagnostic `verify(target)` function.
+Each target contains `x`, `y`, `index`, and `seriesIndex`.
+Browser preparation computes the plan and validates target bounds outside the marker window.
+Production retains only target coordinates. It neither retains nor calls the verifier.
+
+The separate `verifyHover(plan, ...)` helper supports harness-development diagnostics outside the benchmark.
+It checks each target after 50 ms and requires a matching visible tooltip or legend value.
+Diagnostic verification never runs during capture or preflight and never prewarms the measured chart.
+Successful diagnostic evidence contains the actual `index`, `seriesIndex`, `value`, and `text`.
+Production hover phases record the count and interval, not per-point verification evidence.
+
+Pixel rounding can select a nearby source row. Diagnostic adapters permit at most one CSS pixel of horizontal data displacement and record the actual row.
+A tooltip container, date header, static legend, or native selection without matching value text does not pass diagnostic verification.
+Diagnostic DOM checks include visibility, ancestor visibility, and nonzero geometry.
+Chart.js diagnostic verification uses active points, formatted tooltip text, opacity, and dimensions.
+No harness value, DOM, canvas, screenshot, or pixel-readback checks occur during measured hover.
+
+The supported set contains 23 chart variants:
+
+| Library | Supported variants | Display |
+| --- | --- | --- |
+| uPlot | `uplot`, `uplot-release` | Live legend |
+| D3 | `d3`, `d3-minmax`, `d3-svg`, `d3-svg-minmax` | Live legend |
+| d3fc | `d3fc`, `d3fc-canvas` | Live legend |
+| Deck.gl | `deckgl` | D3-based live legend |
+| Chart.js | `chartjs` | Native Canvas tooltip |
+| Dygraphs | `dygraphs` | Live legend |
+| Highcharts | `highcharts-svg` | Shared tooltip |
+| Plotly | `plotly`, `plotly-svg` | Shared-x hover labels |
+| Lightweight Charts | `lightweight` | Live legend |
+| Bokeh | `bokeh`, `bokeh-canvas` | Native nearest-point tooltips |
+| CanvasJS | `canvasjs` | Native tooltip |
+| ApexCharts | `apexcharts` | Native shared-x tooltip |
+| Billboard | `billboard` | Native grouped tooltip |
+| AnyChart | `anychart` | Native union tooltip |
+| Recharts | `recharts` | Native axis tooltip |
+| DevExtreme | `devextreme` | Native shared tooltip |
+
+The explicit idle diagnostic uses ten mouse moves and the same nine 50 ms waits, but requires no chart values.
+Unimplemented variants omit the hover phase and leave the column blank, rather than report zero.
+Production target-preparation or input errors fail the session. Diagnostic value failures belong to separate harness-development checks.
+
+Chart.js explicitly selects tooltips along x. Plotly uses shared-x hover so overlapping near-zero series remain reachable.
+Unsampled ApexCharts and DevExtreme also use native shared tooltips to keep overlapping series accessible.
+Their sampled variants use separate tooltip configurations and remain outside the hover capability list.
+Recharts uses a small scale-only component to expose native coordinates. No new per-hover state or custom tooltip component is necessary.
+Highcharts SVG builds its first search tree synchronously inside mouse handling and suppresses hover markers that can trigger tracker mouseout.
+Highcharts Boost remains unsupported. Its table-backed hover points lack the required y-value and index in the pinned release.
+ECharts also remains unsupported: pixel rounding can make another independently sampled series win axis-tooltip selection.
+Kendo remains unsupported. Its pinned scatter-line tooltip has a fixed 100 ms delay that cancels nine displays at the 50 ms cadence.
+Native shared-tooltip configuration does not change that behavior for this series type.
+These exclusions do not mean that the libraries lack hover support.
+
+### Operation timeout
+
+Each operation has a hard five-second budget in trace, memory, combined, and rAF modes.
+The budget includes preparation, drawing, settling, completion checks, and process polling.
+The first budget also includes host setup and the baseline memory checkpoint.
+Post-update GC and the `live` checkpoint share a separate five-second budget before resize. Chart destruction has another five-second budget.
+Library downloads, initial page loading, and final trace analysis are outside this budget. They retain separate command and worker limits.
+
+The watchdog runs in Node, outside the renderer. A synchronous JavaScript loop cannot block this watchdog.
+On timeout, the worker reports `<library>: timed out after 5s` and exits with code 124.
+It kills Chrome and its discovered descendants, closes CDP connections, and skips chart teardown and trace download.
+The suite records the timeout, shows `-` in every metric column, and continues with the next library.
+Timing tables place timed-out implementations last within their library group. Groups without measured timings appear after groups with measured timings.
+Memory-only tables retain execution order, with library groups together.
+Library errors also produce `-` rows without stopping later libraries. These include crashes, dependency errors, and missing or invalid worker reports.
+The suite exits successfully after every library produces measurements, times out, or fails.
+An ordinary error or timeout in an explicit idle diagnostic does not stop the suite.
+User cancellation and infrastructure failures still stop the suite.
+Infrastructure failures include worker-launch failures, unsafe process cleanup, and suite-report write failures.
+The suite does not save the timed-out library's incomplete trace or replace its previous successful trace.
+
+The suite JSON stores timeout details in `timeouts` and other library errors in `failures`.
+Both remain separate from successful `reports` and `progress.completed` entries. Error details include the captured worker output when available.
+`complete: true` means every selected variant was attempted, not that every library produced measurements.
+Saved summaries preserve timeout and failure rows. Failed samples do not contribute to timing or memory statistics.
+Linux process-tree discovery uses a non-atomic `/proc` snapshot. Newly created or already-reparented descendants can escape discovery.
+
+The rAF runner sends sample-boundary notifications to the Node watchdog. These notifications are outside the measured chart interval.
+The five-second budget resets for each operation and final cleanup. A session is not subject to one shared five-second limit.
+
+### Measurement boundaries
+
+Library loading, raw JSON parsing, and the shared page shell occur outside the chart timers.
+Chart-specific DOM creation and insertion occur inside initialization markers.
+This includes D3 titles, legends, and canvases, the Chart.js canvas, other chart hosts, and library-created DOM.
+`bench/demo-runtime.mjs` downloads WASM bytes before timing. Stable Blob URLs permit normal compiler-cache reuse across samples.
+WASM compilation, instantiation, and native ingestion initially occur inside chart initialization, subject to normal browser and vendor cache reuse.
+The benchmark does not force repeated compilation through artificial cache busting.
+Each populated operation times the actual demo preparation function separately from chart work.
+uPlot uses its own shared preparation function, with timestamps in seconds and the default time scale.
+Lightweight Charts and SciChart also use timestamps in seconds.
+Syncfusion, DevExtreme, Kendo, and Google Charts prepare Date values.
+The other adapters prepare numeric millisecond timestamps. Financial Charts constructs Date values through its x accessor during initialization.
+The benchmark does not convert uPlot data to milliseconds or override its chart configuration.
+Small initialization includes host setup, configuration construction, chart construction with two points per series, async library completion, and the initial microtask commit.
+Data operations include the native update call, any ingestion work, and adapter readiness.
+Resize includes the host-size change, native resize call, geometry changes, and adapter readiness.
+The `jsMs` field measures elapsed readiness time for its operation, including async waits. It does not measure exclusive JavaScript CPU time.
+Trace `init ms` instead uses total tracked thread work through the end of the initialization window, after settling and graphics completion checks.
+The readiness interval remains available in JSON. Chart validation occurs outside both timers.
+The `hover-ten-v3` protocol keeps hover value verification in separate harness-development diagnostics, outside capture and preflight.
+The measured sequence performs no per-point verification or harness DOM/canvas reads.
+
+Async completion follows each module's library-specific promise or event.
+Highcharts also waits for Boost hover-point processing. amCharts waits for an idle render loop after `frameended`.
+The amCharts adapter shows the logo immediately in its final state, with its link, tooltip, and hover behavior intact.
+A version-specific override gives only its entrance animations zero duration. The vendor's delayed callback remains, but starts no animation.
+This override uses `root._logo` and requires review when the pinned version changes.
+LightningChart waits for `renderframe` without pending async rendering.
+Bokeh awaits `Plotting.show()` and document idle. AG Charts awaits `waitForUpdate()`. Vega awaits `runAsync()`.
+SciChart awaits `renderInstructionsCompleted` with no invalidation or animation. d3fc submits its initial draw synchronously and calls `gl.flush()`.
+Billboard awaits `onrendered`, G2 awaits `render()`, Syncfusion awaits `loaded`, and DevExtreme awaits `onDone`.
+The standalone JSCharting adapter awaits its chart-ready callback.
+Kendo awaits `render`. Its pinned source completes initial Canvas drawing synchronously before this event.
+
+AnyChart awaits `chartDraw`, FusionTime awaits `renderComplete`, and Google Charts awaits `ready`.
+The React helper creates and commits roots through `flushSync` inside initialization.
+Recharts, MUI, and visx await three complete SVG line paths. Financial Charts checks its committed Canvas chart and full `plotData` length.
+These library signals do not establish GPU completion or presentation. Trace and memory modes add the completion checks described next.
+
+The rAF mode aligns chart start with an animation-frame callback.
+`raf1Ms` ends at the first rAF callback requested after the operation reaches readiness.
+Async operations can span earlier frames, so this callback is not necessarily the next frame after chart start.
+`postJsRaf1Ms` measures only the interval from readiness to that callback.
+The rAF mode remains uninstrumented by the WebGL observer, completion checks, and context-info queries.
+
+Each chart window starts at its operation call and ends after settling and the graphics completion checks.
+It includes deferred rendering but excludes data preparation, forced GC, and teardown.
+Settling uses two animation frames and a 200 ms wait. This wait alone is a heuristic, not a completion guarantee.
+
+Trace and memory modes run WebGL completion checks after library readiness and settling, after `js-end` but before the sample `end` marker.
+WebGL2 uses async fences: `fenceSync()`, `flush()`, and timer-based `clientWaitSync()` polling with zero timeout.
+WebGL1 uses blocking `gl.finish()`. The fence timeout cannot interrupt a blocking GL call, so the browser watchdog remains necessary.
+The observer then queries raw renderer/version strings and the optional unmasked renderer string. Unavailable strings remain `null`.
+These strings can be masked. They do not prove hardware acceleration.
+
+`scripts/bench-webgl.mjs` observes current-realm `HTMLCanvasElement` and `OffscreenCanvas` context acquisition.
+The observer retains observed contexts until session cleanup. Later operations fence those contexts even without another `getContext()` call.
+Adapter `getWebGLContexts()` hooks also expose reused contexts.
+A small chart can defer full-size allocations or renderer selection until the full-data update.
+Workers and other realms remain outside this coverage unless they install their own observer.
+Completion covers only commands before each fence or finish call, not later draws or compositor presentation.
+No observed context is not proof that a library performed no GPU work.
+
+Completion checks occur after constructor readiness but inside the chart window. Their tracked work contributes to trace `init ms` for initialization.
+Thread-wall totals include blocking finish waits, fence submission/polling, and context-info queries.
+This overhead can change scheduling. Neither these totals nor completion latency measures hardware GPU busy time.
+
+The trace enables `blink.user_timing`, `disabled-by-default-devtools.timeline`, `disabled-by-default-v8.gc`, and `cppgc`.
+These categories supply sample markers, thread tasks, raster tasks, GPU tasks, and collector scopes.
+The completion protocol does not add arbitrary broad GPU tracing categories.
+The main-thread total includes style, layout, and paint work, but the trace omits their separate breakdown.
+The JSON field `styleLayoutPaintMs` is therefore unavailable (`null`), not zero.
+Browser upgrades require another event-coverage check.
+
+The `thread-work-gc-v2` accounting protocol adds selected background V8 and Blink/C++ collector scopes.
+The allowlist in `scripts/bench-trace-policy.mjs` excludes unpark scopes, synchronization scopes, and generic worker wrappers.
+Selection covers workers in the chart renderer and GPU processes, not unrelated renderers or browser UI threads.
+Per-thread interval unions remove overlaps between nested collectors, raster tasks, and GPU tasks.
+Main-thread GC already belongs to main-thread task totals.
+
+JSON includes `backgroundGcMs` and `gcAddedThreadWorkMs` for each phase.
+The first field measures selected collector intervals. The second measures their addition to the total after overlap removal.
+Both fields are `null` without valid relevant recorded scopes.
+A zero `backgroundGcMs` means relevant scopes exist in the trace but do not overlap this window.
+A zero `gcAddedThreadWorkMs` means available background GC adds no duration after overlap removal.
+Neither zero proves that no collection occurred.
+GC has no separate table column. GC additions affect initialization work, `update ms`, `resize ms`, and `hover10 ms`.
+Collection during a phase can reclaim allocations from earlier phases. Temporal overlap does not establish allocation ownership.
+Collector wall durations can include preemption and internal waits. They do not measure exclusive CPU usage.
+
+Capture and analysis metadata record `accountingProtocol` separately from `initProtocol`.
+Trace analysis and saved summaries require `accountingProtocol: 'thread-work-gc-v2'` metadata.
+
+Memory modes already record a settled, post-GC `/blank` checkpoint in each fresh browser, before library or fixture load.
+The checkpoint uses the same viewport, DPR, and trace mode as that browser's chart samples.
+Combined mode starts tracing before this checkpoint. Memory-only mode leaves tracing off.
+The loaded-library/raw-data checkpoint follows fixture load, before warmups.
+These checkpoints are single observations, not round aggregates.
+If a blank read is incomplete, the runner retries it before library load, with at most five total attempts.
+Each attempt includes two animation frames, a 200 ms wait, and forced GC.
+The first complete read supplies the baseline, not the smallest value. `blank.attempts` retains all attempts and their diagnostics.
+If every attempt fails, adjusted memory remains unavailable. The table warning includes the final failure reason.
+Loaded checkpoints and measured observations do not retry. A retry at those boundaries could change the measured workload.
+
+Each memory sample then has this sequence:
+
+1. Establish session state without a chart host and allow previous rendering to settle.
+2. Force JS GC and record the process-memory baseline.
+3. Prepare the two-point input while process polling runs.
+4. Create the chart-specific host and small chart while process polling runs.
+5. Prepare the full input while process polling runs.
+6. Record the prepared snapshot without forced GC.
+7. Update the retained chart with the full input while process polling runs.
+8. After the data update settles and graphics completion checks finish, force JS GC.
+9. Record retained process memory at the `live` checkpoint. End memory collection.
+10. Resize the retained chart to 1200×400 without process polling or memory observations.
+11. For supported variants, hover ten datapoints without process polling or memory observations.
+12. Destroy the chart and release input references as usual.
+13. Allow rendering to settle without cleanup GC or a cleanup memory observation.
+
+Each chart operation retains its full settling interval and graphics completion checks. Memory collection does not shorten any timing phase.
+Within each session, forced GC occurs only at baseline and after the settled data update.
+No forced GC occurs between initialization and data update. Trace-only and rAF modes request no memory GC.
+The prepared snapshot includes the small chart and temporary allocations.
+Consequently, the `dataDelta` field also includes small initialization. It does not isolate preparation from chart initialization.
+
+The retained checkpoint includes the live chart and full prepared input at the original 1920×600 size, before resize or tooltip interaction.
+Process polling covers only preparation, small initialization, and data update.
+Peak memory includes the baseline, initialization, preparation, update, and post-update `live` checkpoint.
+It excludes resize, hover preparation, hover execution, and teardown.
+No process polling, memory observations, or cleanup GC occur after `live`. Normal chart destruction still runs.
+
+GC does not force native allocators or graphics caches to return pages to the operating system.
+
+The combined mode records a trace during the memory checkpoints and chart samples.
+Tracing starts before the blank-page checkpoint.
+The post-update forced GC occurs before resize, outside all timing windows. It can still affect later combined-mode timings.
+Trace buffers can grow during memory collection, and process polling also affects the workload.
+Combined results therefore describe an instrumented run, not independent timing and footprint measurements.
+The separate commands provide measurements without the other instrumentation.
+
+## Output table
+
+All measurement modes start with `variant`, `context`, `sampling`, and `lossy`, followed by the measurements.
+These columns describe the configuration, primary-series backend, and potential sampling loss. They are not performance measurements.
+The `variant` column repeats the compact library name instead of renderer or sampling suffixes.
+For example, `bokeh` and `bokeh-canvas` both display as `bokeh`, with separate context values.
+`benchmarkLibraryName()` defines the known library groups. Unknown variant names remain unchanged.
+CLI selection, filenames, progress, warnings, and JSON retain full variant IDs.
+
+`benchmarkMetadata` in `bench/demo-dependencies.mjs` defines the metadata.
+Per-variant reports save a snapshot in `runner.benchmark`. Suite reports save snapshots in `variantMetadata`.
+Saved summaries require the recorded `sampling`, `context`, and `lossy` snapshots. They do not substitute values from the manifest.
+
+A blank sampling cell means no configured reduction. Reports retain `sampling: 'none'` to distinguish this from missing metadata.
+A blank cell does not guarantee visual fidelity or the absence of internal processing.
+The labels also cover existing native reduction:
+
+| Sampling label | Configuration |
+| --- | --- |
+| `minmax` | uPlot pixel-level path reduction, Chart.js/ECharts native min/max sampling, and SciChart `Auto` resampling (observed MinMax-equivalent). |
+| `pixel-distance` | Highcharts Boost reduction. |
+| `pixel-tolerance` | Syncfusion line reduction. |
+| `conflation` | Lightweight Charts line conflation. |
+| `simplify` | Plotly SVG line simplification. |
+| `aggregation` | AG Charts native line aggregation. |
+| `grouping` | LightningChart native zoom-dependent grouping. |
+| `avg (1min)` | FusionTime base average aggregation with one-minute bins. |
+
+The [sampled variants](#sampled-variants) have separate labels for LTTB, average aggregation, and distance-based simplification.
+Labels do not guarantee accuracy, peak preservation, or identical algorithms across libraries.
+
+The `lossy` column indicates potential loss or attenuation of extrema from the configured reduction:
+
+- `*`: LTTB, averaging, closing-value conflation, distance/tolerance reduction, or line simplification can remove or attenuate extrema.
+- Blank: no configured reduction, or a verified bucket-extrema-preserving strategy such as min/max.
+- `?`: unverified classification, recorded as `lossy: null`.
+
+A blank marker does not promise identical pixels, exact timing, or preservation of every oscillation within a bucket.
+AG Charts line aggregation retains first/last and min/max indices per bucket, so it uses the same exemption as min/max.
+SciChart still uses `EResamplingMode.Auto`. Native-output tests found exact agreement with explicit `MinMax` across the pinned workload and adversarial matrix.
+It therefore receives the min/max exemption and a blank marker. This evidence does not prove that `Auto` always selects `MinMax`.
+The [accuracy investigation](../docs/investigations/benchmark-library-expansion.md#scichart-reduction-accuracy) records the cases, output counts, and limitations.
+LightningChart grouping remains `?`. Its source suggests min/max selection, but final-bucket preservation needs licensed runtime confirmation.
+FusionTime's one-minute average bins receive `*` because multiple observations in one minute can merge.
+The current fixture has one observation per minute, so this marker does not claim observed loss in that fixture.
+Reports store `lossy` as `true`, `false`, or `null`. Saved summaries preserve the recorded classification rather than infer one from the current manifest.
+
+`context` means the primary-series backend, not axes, support probes, or export canvases.
+`webgl` means WebGL1 exactly. `webgl2` is a distinct value, not an alias.
+Static `svg`, `2d`, `webgl`, `webgl2`, and `webgpu` labels describe configured backends, not measured hardware acceleration.
+SciChart records `webgl2` for both workloads, including failures, timeouts, and rAF runs without context capture.
+A support GL context cannot turn a Canvas or SVG series into a WebGL series.
+
+LightningChart and G2 WebGL have conditional context labels from measured GL evidence, excluding warmups.
+Missing or ambiguous evidence produces `unavailable`. This rule also applies to rAF reports, which do not capture GL contexts.
+Measured context evidence resolves conditional labels only with the required metadata snapshot. It does not replace missing report metadata.
+
+By default, the combined table shows these measurements in this order:
+
+- `prep ms`: Preparation of the full dataset.
+- `init ms`: Total tracked thread work for host setup and two-point chart initialization, including deferred rendering and graphics completion checks.
+- `update ms`: Total tracked thread work for the full-data update and rendering, including deferred work and graphics completion checks.
+- `peak MB`: Blank-adjusted sampled peak browser-tree PSS through the post-update `live` checkpoint.
+- `retained MB`: Blank-adjusted retained browser-tree PSS at that checkpoint, before resize or tooltip interaction.
+- `resize ms`: Total tracked thread work for resize, including host sizing, deferred work, and graphics completion checks.
+- `hover10 ms`: Cumulative tracked thread work for ten mouse moves, including deferred work and graphics completion checks.
+
+With `--verbose`, current trace and combined tables also show these columns between `init ms` and `update ms`:
+
+- `main ms`: Renderer main-thread work in the update window.
+- `gpu ms`: GPU-process main-thread work in the update window.
+
+The flag does not remove metrics from full rows or JSON. It does not change sorting, aggregation, warnings, or capture.
+Trace-only tables omit the memory columns. Memory-only tables show `peak MB` and `retained MB` after the four metadata columns.
+
+A one-space gap between separate borders follows `retained MB` only before `resize ms`, `resize rAF ms`, or `hover10 ms`.
+This gap separates memory through the data update from the panel for later timing-only operations.
+Tables without a following resize or hover column have no extra boundary.
+
+Trace and combined timing columns use arithmetic means across the seven measured rounds, excluding the three warmups.
+This applies to `prep ms`, `init ms`, `main ms`, `gpu ms`, `update ms`, `resize ms`, and `hover10 ms`.
+Zero values contribute to the mean. Missing or invalid values do not become zero, and incomplete metrics produce warnings.
+JSON retains `min`, `max`, `mean`, valid counts, missing counts, and individual phase samples.
+
+`update ms` averages each round's deduplicated update-window total.
+Main-thread GC and selected background GC already contribute to those totals. The analyzer does not add averaged GC again.
+The JSON GC breakdowns also include arithmetic means, with zero-GC windows included.
+These means account for observed work within the phase windows, not collection between windows or full amortized application cost.
+The update total excludes small initialization and preparation. Sorting and colors for `update ms` use mean full-data update work.
+`init ms`, `resize ms`, and `hover10 ms` use the same thread-work metric as `update ms`, but for their separate windows.
+It includes captured main-thread work, raster tasks, compositor work, GPU-process work, and selected background GC.
+Idle gaps in the fixed settling wait do not count as work. Actual harness work within that window still counts.
+Trace and combined tables omit update readiness. JSON retains it as `jsMs` and `jsIntervalMs` for the `data-update` phase.
+`main ms` and `gpu ms` remain update-window components, useful for comparing downsampling costs. They do not describe initialization, resize, or hover.
+The JSON metric remains `totalTrackedThreadWorkMs` for every phase.
+
+rAF tables use `init rAF ms` for the first callback after initialization readiness, rather than imply a settled thread-work measurement.
+They retain update readiness in `update ms` and update callback latency in `next rAF ms`.
+The `resize rAF ms` column shows the minimum resize `raf1Ms`.
+In rAF mode, `hover10 ms` shows minimum latency from sequence start to the first callback after readiness.
+Hover readiness follows one browser completion acknowledgment after all ten CDP dispatch acknowledgments.
+The `hover-ten-v3` latency includes nine 50 ms waits, or at least 450 ms, plus input-bridge and timer overhead.
+It excludes final settling and fences. It does not measure trace-mode hover thread work.
+Unlike trace tables, rAF-only tables do not measure total thread work.
+rAF-only timing columns still use minima. Memory columns also retain their existing minimum-value aggregation.
+Neither rAF callbacks nor the settling heuristic prove compositor presentation or completion of every delayed library task.
+Trace totals cover selected host threads, not hardware GPU execution or all worker activity.
+Memory columns end at the post-update `live` checkpoint, before resize or hover. Peak memory also includes baseline, preparation, and small initialization.
+`peak MB` uses the minimum per-round peak. Each round's peak remains the maximum sampled observation.
+Trace and rAF timings do not subtract idle timings.
+
+The table omits the index, sample-count, and DPR columns. Sample counts and DPR remain in JSON.
+Variant names and the `context`, `sampling`, and `lossy` columns align left without quotes. Numeric columns align right and show one decimal place.
+The JSON retains full measurement precision.
+
+Interactive terminals use one smooth color-scale algorithm independently for each eligible column in the current displayed rows:
+
+- `init ms`, `update ms`, `resize ms`, and `hover10 ms` in trace and combined tables.
+- `peak MB` and `retained MB` in memory-only and combined tables.
+
+The presence of the `main ms` field in full rows identifies trace timings, even when the table hides that column.
+The display leaves `prep ms`, `main ms`, `gpu ms`, and all rAF-only timing columns uncolored.
+The scale uses raw values before rounding, not rounded table text or absolute frame/ms thresholds.
+
+For each eligible column, the display sorts finite, nonnegative raw values in ascending order.
+Negative, missing, and nonfinite values remain uncolored and do not affect the scale.
+If no eligible values exist or the minimum is zero, the entire column remains uncolored. This rule applies to timings and memory.
+Otherwise, the first color stop is green (`#22c55e`) at the positive column minimum.
+
+Each group cap is its group minimum multiplied by the next multiplier in this table.
+The first group minimum is the column minimum.
+Each later group minimum is the lowest observed value greater than the previous cap.
+Values equal to a cap belong to that group, not the next group.
+When no observed values remain beyond the previous cap, that cap becomes the next group minimum.
+This rule extends the stops through all five caps.
+
+| Group | Multiplier of group minimum | Color at cap |
+| --- | ---: | --- |
+| 1 | 1.5 | Lime `#84cc16` |
+| 2 | 2 | Gold `#facc15` |
+| 3 | 4 | Orange `#f97316` |
+| 4 | 8 | Red `#ef2929` |
+| 5 | 16 | Deep red `#b91c1c` |
+
+Between adjacent stops at values `a` and `b`, the display uses the log-space fraction `t = (log(value) - log(a)) / (log(b) - log(a))`.
+Each RGB channel interpolates continuously as `channel(a) + t * (channel(b) - channel(a))`.
+There are no shade resets at group boundaries.
+Values greater than the last cap stay deep red. They do not cause an error.
+The scale does not normalize to the maximum or stretch unused hues across the observed values.
+
+Colors recompute as rows arrive. New smaller or intermediate values can change later stops and existing colors.
+New values greater than the existing maximum leave existing colors unchanged.
+Independent columns or tables can give the same raw value different colors.
+Color changes do not change measurements or aggregation: trace timings use arithmetic means, while memory columns use minima.
+
+The `context` column uses categorical colors, not performance ratings:
+
+| Context | Color |
+| --- | --- |
+| `2d` | Blue |
+| `svg` | Orange |
+| `webgl` | Yellow |
+| `webgl2` | Pink |
+| `webgpu` | Purple |
+
+Unknown or unavailable contexts remain uncolored.
+
+Truecolor terminals show the continuous RGB scale.
+For 256-color terminals, each interpolated RGB color maps to the nearest color in the fixed xterm color cube or grayscale palette.
+This approximation does not use separate, manually selected bands.
+Redirected output, basic-color terminals, `TERM=dumb`, and any `NO_COLOR` value disable colors. JSON remains uncolored.
+Trace `update ms` sums selected host-thread wall work, not elapsed frame latency.
+
+Terminal dimensions and line wrapping affect cursor erasure, not whether an interactive table is shown.
+When at least one numeric column has a color scale, colored tables show a compact gradient above the table.
+The gradient has only the minimum and group-cap labels. Plain output and tables without numeric color scales omit the gradient.
+Live displays keep the first table's width for the gradient, even after new rows arrive or the terminal resizes.
+Saved summaries use their table width. The gradient has a minimum width of 61 cells to keep the labels separate.
+Explanatory notes do not appear above the table. Measurement warnings appear below it without a three-warning limit.
+Live tables and saved summaries omit warnings for libraries excluded before execution, even with `--verbose`.
+The manifest and suite JSON contain the exclusion reasons. Runtime failures, timeouts, and incomplete measurements still produce warnings.
+Interactive output also shows warnings before the first result. Non-interactive output shows warnings in the final summary.
+Times use milliseconds.
+Thread work is wall duration, not exclusive CPU time or hardware GPU execution time.
+Tracked work excludes data preparation and can overlap across threads.
+Initialization time and renderer thread work are not additive.
+Trace `update ms` remains independent of the initialization and rAF elapsed spans.
+It sums per-thread unions of tracked work intervals within each chart window. Overlapping intervals on one thread count once.
+Async waits do not become tracked work merely because they occur inside initialization.
+Memory uses decimal MB: 1 MB = 1,000,000 bytes.
+
+Each measured library sample uses this adjustment:
+
+```text
+adjusted retained = raw live memory - own browser blank memory
+adjusted peak = raw sampled peak - own browser blank memory
+```
+
+Each subtraction uses the same memory scope and metric from the sample and its own browser's blank checkpoint.
+There is no extra idle offset, even if a saved report contains idle measurements.
+The calculation does not subtract loaded-library checkpoints or warm session baselines. Library and fixture overhead therefore remain included.
+The table selects the minimum adjusted value for each column after subtraction.
+
+Process churn and changes to shared mappings can still produce negative deltas. Negative estimates remain negative.
+Missing or invalid blank observations make adjusted values unavailable, not zero. No other checkpoint or browser supplies a replacement.
+The suite still rejects worker reports with a different requested backend.
+
+The JSON retains renderer measurements, RSS, private memory, swap, absolute checkpoints, and raw observations.
+The `live` JSON field represents retained memory.
+Renderer memory is part of browser-tree memory.
+PSS apportions shared resident mappings, while summed RSS can count shared pages multiple times.
+These metrics do not exactly reproduce Chrome Task Manager's Memory footprint column.
+
+## Measurement limits
+
+Process polling requests a 50 ms delay after each completed read, plus endpoints for preparation, small initialization, and data update.
+Memory collection ends with the post-update forced-GC `live` snapshot, before resize or hover.
+Process polling runs independently of renderer evaluation, but reads are not atomic.
+Process identity checks reject detected exits, PID reuse, and unavailable fields.
+Processes that exist entirely between scans can escape detection.
+Restricted `/proc` access can also hide processes or prevent measurements.
+
+Peaks are sampled lower bounds for this measurement protocol, not exact peaks of an uninterrupted run.
+Warmup can leave allocator pages resident, and shared-page accounting can change without a local allocation.
+Adjusted statistics hold each browser's observed blank checkpoint fixed.
+Their ranges do not include blank uncertainty or establish exclusive library ownership.
+
+
+Tracked totals cover selected renderer-main, compositor, raster, GPU-process, and background-GC scopes, not all host threads or uninstrumented work.
+They omit general worker CPU and renderer/GPU I/O threads. Billboard therefore disables its worker path.
+WebGL completion checks do not cover WebGPU. ChartGPU uses separate device-queue completion checks, which establish neither complete trace coverage nor hardware execution time.
+
+Browser-tree PSS includes CPU-resident mappings in the GPU helper process.
+It does not measure GPU-specific allocations or complete device memory.
+The benchmark uses no heap snapshots, canvas readbacks, or screenshots. Separate diagnostic probes do not change this measurement protocol.
+rAF latency does not prove GPU completion or presentation.
+WebGL completion evidence also does not prove presentation, hardware acceleration, or full coverage of worker-owned contexts.
+Completion checks add overhead to the measured windows.
+
+## Saved results
+
+Reports and compressed traces are in `.cache/benchmarks/`. This cache is disposable.
+Dashboard filenames include `dashboard-` before the mode, as defined by the naming helpers in `scripts/benchmarks-suite.mjs`:
+
+| Dashboard output | Default Chrome backend | Vulkan |
+| --- | --- | --- |
+| Suite | `results-chrome-dashboard-MODE.json` | `results-chrome-dashboard-MODE-vulkan.json` |
+| Variant | `results-chrome-dashboard-MODE-VARIANT.json` | `results-chrome-dashboard-MODE-vulkan-VARIANT.json` |
+| Trace | `trace-chrome-dashboard-MODE-VARIANT.json.gz` | `trace-chrome-dashboard-MODE-vulkan-VARIANT.json.gz` |
+
+`MODE` is `combined`, `trace`, `memory`, or `raf`. Only modes with tracing produce trace archives.
+`bun run bench:dash --summarize-only` selects the saved dashboard report for the requested measurements and backend.
+Dashboard compatibility checks reject mixed workloads and different dashboard dimensions in all modes.
+The separate filenames leave single-chart reports untouched.
+
+With Chrome's default backend, each single-chart mode has its own suite report:
+
+- `results-chrome-combined.json`
+- `results-chrome-trace.json`
+- `results-chrome-memory.json`
+- `results-chrome-raf.json`
+
+Per-variant reports use `results-chrome-MODE-VARIANT.json`.
+Traces use `trace-chrome-MODE-VARIANT.json.gz`.
+With Vulkan (automatic or explicit), suite reports use `results-chrome-MODE-vulkan.json`.
+Variant reports and traces use `results-chrome-MODE-vulkan-VARIANT.json` and `trace-chrome-MODE-vulkan-VARIANT.json.gz`.
+Each run replaces only its selected backend's output files. Reports record `requestedBackend: 'default'` or `'vulkan'`.
+This field describes the request. Chrome system information records the observed configuration.
+Saved summaries require matching explicit backend metadata in the suite and each report's `runner.requestedBackend`.
+
+Suite reports retain raw per-variant reports, adjusted statistics, progress, and completion status.
+
+Chrome supplies `streamCompression: 'gzip'`, and capture writes directly to the archive without a raw intermediate file.
+The trace analyzer accepts in-memory event arrays, plain JSON files, and gzip JSON files.
+The file analyzer streams the trace instead of loading the complete document into memory.
+All input forms require a report with current protocol metadata.
+The archive retains the full trace, and trace validation and `dataLoss` checks remain intact.
+`trace.bytes` measures saved gzip bytes and equals `trace.compressedBytes`.
+
+To summarize the saved combined report without starting Chrome, use:
+
+```sh
+npm run bench -- --summarize-only
+```
+
+To include `main ms` and `gpu ms` in the saved summary, use:
+
+```sh
+npm run bench -- --summarize-only --verbose
+```
+
+Without `--verbose`, saved summaries hide these two columns, just like live tables. Both forms retain all metrics in JSON.
+
+Summary-only mode selects the default-suite backend: Vulkan on Linux and Chrome's default elsewhere.
+It does not fall back to another backend's report when the selected report is missing.
+
+For a default-backend report on Linux, use:
+
+```sh
+npm run bench -- --summarize-only --no-vulkan
+```
+
+`--summarize-only --vulkan` explicitly selects the saved Vulkan report on any platform.
+
+Saved tables use the same aggregation as live tables: arithmetic means for trace timings and minima for rAF timings and memory.
+Summary-only mode recomputes trace statistics from saved analyzed phase samples, without another browser run or trace read.
+It requires `thread-work-gc-v2` accounting metadata. Missing GC scopes remain unavailable, not zero.
+Memory summaries require `through-update-v1`. The raw capture lifecycle and this protocol remain unchanged.
+Older saved memory reports already contain each browser's blank checkpoint.
+`--summarize-only` recalculates adjusted memory from saved raw observations with the new formula: raw live or peak minus its own browser blank.
+It requires no new browser run and subtracts no idle offset.
+The same option applies to each separate command and selects its matching saved report.
+It uses the saved DPR and rejects `--dpr`, `--variant`, `--worker`, and `--install-only`.
+The internal `--worker` option captures one variant for the suite runner.

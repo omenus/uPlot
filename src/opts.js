@@ -1,6 +1,6 @@
 import {
 	FEAT_TIME,
-} from './feats';
+} from './feats.js';
 
 import {
 	assign,
@@ -8,38 +8,44 @@ import {
 	abs,
 	min,
 	max,
+	clamp,
 
 	inf,
+	isFinite,
 	pow,
 	log2,
 	log10,
 	genIncrs,
 	round,
 	incrRoundUp,
+	incrRoundDn,
 	roundDec,
 	floor,
 	fmtNum,
+	fmtNumDec,
 	fixedDec,
+	numDec,
+	guessDec,
 
 	retArg1,
 	noop,
 	ceil,
-} from './utils';
+	closestIdx,
+} from './utils.js';
 
 import {
 	hexBlack,
 	WIDTH,
 	HEIGHT,
 	LEGEND_DISP,
-} from './strings';
+} from './strings.js';
 
 import {
-	pxRatio,
 	placeDiv,
 	setStylePx,
-} from './dom';
+} from './dom.js';
 
-import { fmtDate } from './fmtDate';
+import { DateZoned, fmtDate, floorSOP, PERIOD_DAY, PERIOD_MONTH, PERIOD_YEAR } from './fmtDate.js';
 
 //export const series = [];
 
@@ -50,15 +56,16 @@ const onlyWhole = v => v % 1 == 0;
 const allMults = [1,2,2.5,5];
 
 // ...0.01, 0.02, 0.025, 0.05, 0.1, 0.2, 0.25, 0.5
-export const decIncrs = genIncrs(10, -16, 0, allMults);
+export const decIncrs = genIncrs(10, -32, 0, allMults);
 
 // 1, 2, 2.5, 5, 10, 20, 25, 50...
-export const oneIncrs = genIncrs(10, 0, 16, allMults);
+export const oneIncrs = genIncrs(10, 0, 32, allMults);
 
 // 1, 2,      5, 10, 20, 25, 50...
 export const wholeIncrs = oneIncrs.filter(onlyWhole);
 
 export const numIncrs = decIncrs.concat(oneIncrs);
+export const log10ExpIncrs = genIncrs(10, -32, 32, [1,2,5]);
 
 const NL = "\n";
 
@@ -157,81 +164,138 @@ function genTimeStuffs(ms) {
 	// https://www.epochconverter.com/timezones
 	function timeAxisSplits(tzDate) {
 		return (self, axisIdx, scaleMin, scaleMax, foundIncr, foundSpace) => {
+			let nice = self.axes[axisIdx].nice;
 			let splits = [];
 			let isYr = foundIncr >= y;
 			let isMo = foundIncr >= mo && foundIncr < y;
+			let isDays = foundIncr >= d && foundIncr < mo;
+			let isHours = foundIncr > h && foundIncr < d
 
 			// get the timezone-adjusted date
 			let minDate = tzDate(scaleMin);
 			let minDateTs = roundDec(minDate * ms, 3);
 
 			// get ts of 12am (this lands us at or before the original scaleMin)
-			let minMin = mkDate(minDate.getFullYear(), isYr ? 0 : minDate.getMonth(), isMo || isYr ? 1 : minDate.getDate());
+			let minMin = floorSOP(minDate, isYr || isMo ? PERIOD_YEAR : isDays ? PERIOD_MONTH : PERIOD_DAY); // should we do PERIOD_HOUR?
 			let minMinTs = roundDec(minMin * ms, 3);
 
-			if (isMo || isYr) {
-				let moIncr = isMo ? foundIncr / mo : 0;
-				let yrIncr = isYr ? foundIncr / y  : 0;
-			//	let tzOffset = scaleMin - minDateTs;		// needed?
-				let split = minDateTs == minMinTs ? minDateTs : roundDec(mkDate(minMin.getFullYear() + yrIncr, minMin.getMonth() + moIncr, 1) * ms, 3);
-				let splitDate = new Date(round(split / ms));
-				let baseYear = splitDate.getFullYear();
-				let baseMonth = splitDate.getMonth();
+			if (isDays) {
+				let incrDays = foundIncr / d;
 
-				for (let i = 0; split <= scaleMax; i++) {
-					let next = mkDate(baseYear + yrIncr * i, baseMonth + moIncr * i, 1);
-					let offs = next - tzDate(roundDec(next * ms, 3));
+				// incrs to add to month baseline
+				let skip = floor((minDate.getDate() - 1) / incrDays);
+				let split = minMinTs + (foundIncr * skip);
+				let prev = -inf;
 
-					split = roundDec((+next + offs) * ms, 3);
+				do {
+					let date = tzDate(split);
+					// adjust for DST misses
+					let mins = date.getHours() * 60 + date.getMinutes();
+					if (mins != 0) {
+						let adjust = ((mins >= 720 ? 1440 : 0) - mins) * m;
+						let next = tzDate(split + adjust);
+						// Do not move into the previous date when midnight is skipped.
+						if (adjust > 0 || next.getDate() == date.getDate()) {
+							split += adjust;
+							date = next;
+						}
+					}
 
-					if (split <= scaleMax)
+					// rolled over into next month onto non-divisible incr, reset baseline
+					if (nice.first && (date.getDate() - 1) % incrDays > 0) {
+						date = floorSOP(date, PERIOD_MONTH);
+						split = date.getTime() * ms;
+
+						// make sure we're not rendering a collision between 31 and 1
+						if (split > prev && split - prev < foundIncr * 0.7)
+							splits.pop();
+					}
+
+					// A date-line shift can make the month reset rewind instead of advance.
+					if (!(split > prev) || split > scaleMax)
+						break;
+
+					prev = split;
+					if (split >= scaleMin)
 						splits.push(split);
-				}
+
+					split += foundIncr;
+				} while (1);
 			}
-			else {
-				let incr0 = foundIncr >= d ? d : foundIncr;
-				let tzOffset = floor(scaleMin) - floor(minDateTs);
-				let split = minMinTs + tzOffset + incrRoundUp(minDateTs - minMinTs, incr0);
-				splits.push(split);
+			else if (isMo || isYr) {
+				let subIncrs = 1;
+				let subIncrDays = 1;
+				let periodType = 0;
+				let periodMin = 0;
 
-				let date0 = tzDate(split);
+				if (isMo) {
+					subIncrs = foundIncr / mo;
+					subIncrDays = 32;
+					periodType = PERIOD_MONTH;
+					periodMin = minDate.getMonth();
+				}
+				else if (isYr) {
+					subIncrs = foundIncr / y;
+					subIncrDays = 366;
+					periodType = PERIOD_YEAR;
+					periodMin = minDate.getYear();
+				}
 
-				let prevHour = date0.getHours() + (date0.getMinutes() / m) + (date0.getSeconds() / h);
-				let incrHours = foundIncr / h;
+				foundIncr = subIncrs * subIncrDays * d;
 
-				let minSpace = self.axes[axisIdx]._space;
-				let pctSpace = foundSpace / minSpace;
+				let skip = floor(periodMin / subIncrDays);
+				let split = minMinTs + (foundIncr * skip);
 
-				while (1) {
-					split = roundDec(split + foundIncr, ms == 1 ? 0 : 3);
+				do {
+					let date = floorSOP(tzDate(split), periodType);
+					split = date.getTime() * ms;
 
 					if (split > scaleMax)
 						break;
 
-					if (incrHours > 1) {
-						let expectedHour = floor(roundDec(prevHour + incrHours, 6)) % 24;
-						let splitDate = tzDate(split);
-						let actualHour = splitDate.getHours();
-
-						let dstShift = actualHour - expectedHour;
-
-						if (dstShift > 1)
-							dstShift = -1;
-
-						split -= dstShift * h;
-
-						prevHour = (prevHour + incrHours) % 24;
-
-						// add a tick only if it's further than 70% of the min allowed label spacing
-						let prevSplit = splits[splits.length - 1];
-						let pctIncr = roundDec((split - prevSplit) / foundIncr, 3);
-
-						if (pctIncr * pctSpace >= .7)
-							splits.push(split);
-					}
-					else
+					if (split >= scaleMin)
 						splits.push(split);
-				}
+
+					split += foundIncr;
+				} while (1);
+			}
+			else if (isHours) {
+				let incrHours = foundIncr / h;
+
+				let skip = floor(minDate.getHours() / incrHours);
+				let split = minMinTs + (foundIncr * skip);
+
+				do {
+					let date = tzDate(split);
+
+					// adjust for DST misses
+					let hour = date.getHours();
+					if (nice.dst && hour % incrHours > 0) {
+						let hour2 = tzDate(split - h).getHours();
+						split += hour2 % incrHours == 0 ? -h : h;
+					}
+
+					if (split > scaleMax)
+						break;
+
+					if (split >= scaleMin)
+						splits.push(split);
+
+					split += foundIncr;
+				} while (1);
+			}
+			else {
+				let split = minMinTs + incrRoundUp(minDateTs - minMinTs, foundIncr);
+
+				do {
+					if (split > scaleMax)
+						break;
+
+					if (split >= scaleMin)
+						splits.push(split);
+
+					split += foundIncr;
+				} while (1);
 			}
 
 			return splits;
@@ -249,7 +313,7 @@ export const [ timeIncrsMs, _timeAxisStampsMs, timeAxisSplitsMs ] = FEAT_TIME &&
 export const [ timeIncrsS,  _timeAxisStampsS,  timeAxisSplitsS  ] = FEAT_TIME && genTimeStuffs(1e-3);
 
 // base 2
-const binIncrs = genIncrs(2, -53, 53, [1]);
+export const binIncrs = genIncrs(2, -53, 53, [1]);
 
 /*
 console.log({
@@ -346,7 +410,13 @@ export function legendFill(self, seriesIdx) {
 export const legendOpts = {
 	show: true,
 	live: true,
+	mode: null,
+	transpose: false,
+	side: 2,
 	isolate: false,
+	filter: null,
+	sort: null,
+	limit: null,
 	mount: noop,
 	markers: {
 		show: true,
@@ -355,6 +425,21 @@ export const legendOpts = {
 		fill: legendFill,
 		dash: "solid",
 	},
+	idx: null,
+	idxs: null,
+	values: [],
+};
+
+export const tooltipOpts = {
+	show: false,
+	mode: 'table',
+	transpose: false,
+	gap: 12,
+	markers: legendOpts.markers,
+	mount: legendOpts.mount,
+	filter: null,
+	sort: null,
+	limit: null,
 	idx: null,
 	idxs: null,
 	values: [],
@@ -394,10 +479,6 @@ function cursorPointSize(self, si) {
 	return sp.size;
 }
 
-function dataIdx(self, seriesIdx, cursorIdx) {
-	return cursorIdx;
-}
-
 const moveTuple = [0,0];
 
 function cursorMove(self, mouseLeft1, mouseTop1) {
@@ -425,6 +506,7 @@ export const cursorOpts = {
 	lock: false,
 	move: cursorMove,
 	points: {
+		one:    false,
 		show:   cursorPointShow,
 		size:   cursorPointSize,
 		width:  0,
@@ -444,7 +526,8 @@ export const cursorOpts = {
 	},
 
 	drag: {
-		setScale: true,
+		setRange: true,
+		setScale: null,
 		x: true,
 		y: false,
 		dist: 0,
@@ -459,15 +542,24 @@ export const cursorOpts = {
 	},
 
 	focus: {
+		dist: (self, seriesIdx, dataIdx, valPos, curPos) => valPos - curPos,
 		prox: -1,
+		bias: 0,
+	},
+
+	hover: {
+		skip: [void 0],
+		prox: null,
 		bias: 0,
 	},
 
 	left: -10,
 	top: -10,
 	idx: null,
-	dataIdx,
+	dataIdx: null,
 	idxs: null,
+	trackDists: false,
+	dists: null,
 
 	event: null,
 };
@@ -494,16 +586,17 @@ const border = assign({}, axisLines, {
 const font      = '12px system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji"';
 const labelFont = "bold " + font;
 const lineGap = 1.5;	// font-size multiplier
+const nice = { dst: true, first: false };
 
 export const xAxisOpts = {
 	show: true,
+	dom: true,
 	scale: "x",
 	stroke: hexBlack,
 	space: 50,
+	nice,
 	gap: 5,
-	size: 50,
-	labelGap: 0,
-	labelSize: 30,
+	alignTo: 1,
 	labelFont,
 	side: 2,
 //	class: "x-vals",
@@ -524,7 +617,6 @@ export const timeSeriesLabel = "Time";
 export const xSeriesOpts = {
 	show: true,
 	scale: "x",
-	auto: false,
 	sorted: 1,
 //	label: "Time",
 //	value: v => stamp(new Date(v * 1e3)),
@@ -536,27 +628,60 @@ export const xSeriesOpts = {
 };
 
 export function numAxisVals(self, splits, axisIdx, foundSpace, foundIncr) {
-	return splits.map(v => v == null ? "" : fmtNum(v));
+	let dec = numDec(splits);
+	return splits.map(v => v == null ? "" : dec > 100 ? v.toExponential() : fmtNumDec(v == 0 ? 0 : v, dec, dec));
 }
 
 export function numAxisSplits(self, axisIdx, scaleMin, scaleMax, foundIncr, foundSpace, forceMin) {
 	let splits = [];
 
-	let numDec = fixedDec.get(foundIncr) || 0;
+	let numDec = fixedDec.get(foundIncr);
+	if (numDec == null)
+		fixedDec.set(foundIncr, numDec = guessDec(foundIncr));
 
-	scaleMin = forceMin ? scaleMin : roundDec(incrRoundUp(scaleMin, foundIncr), numDec);
+	if (forceMin)
+		numDec = max(numDec, guessDec(scaleMin));
+	else
+		scaleMin = roundDec(incrRoundUp(scaleMin, foundIncr), numDec);
 
-	for (let val = scaleMin; val <= scaleMax; val = roundDec(val + foundIncr, numDec))
+	for (let val = scaleMin; val <= scaleMax;) {
 		splits.push(Object.is(val, -0) ? 0 : val);		// coalesces -0
+
+		if (val == scaleMax)
+			break;
+
+		let next = roundDec(val + foundIncr, numDec);
+		if (!(next > val))
+			return [];
+
+		val = next;
+	}
 
 	return splits;
 }
 
 // this doesnt work for sin, which needs to come off from 0 independently in pos and neg dirs
 export function logAxisSplits(self, axisIdx, scaleMin, scaleMax, foundIncr, foundSpace, forceMin) {
+	if (!isFinite(scaleMin) || !isFinite(scaleMax) || scaleMin <= 0 || scaleMin > scaleMax)
+		return [];
+
 	const splits = [];
 
-	const logBase = self.scales[self.axes[axisIdx].scale].log;
+	const axis = self.axes[axisIdx];
+	const logBase = self.scales[axis.scale].log;
+
+	if (axis._log) {
+		const lo = axis._log(scaleMin);
+		const hi = incrRoundDn(axis._log(scaleMax), foundIncr);
+		for (const exp of numAxisSplits(self, axisIdx, lo, hi, foundIncr, foundSpace)) {
+			const val = logBase == 10 && Number.isInteger(exp) ? +`1e${exp}` : pow(logBase, exp);
+			// A round trip through log/pow can cross an endpoint or repeat a subnormal value.
+			const split = clamp(val, scaleMin, scaleMax);
+			if (isFinite(val) && val > 0 && split > (splits.at(-1) ?? 0))
+				splits.push(split);
+		}
+		return splits;
+	}
 
 	const logFn = logBase == 10 ? log10 : log2;
 
@@ -564,34 +689,52 @@ export function logAxisSplits(self, axisIdx, scaleMin, scaleMax, foundIncr, foun
 
 	foundIncr = pow(logBase, exp);
 
-	if (logBase == 10 && exp < 0)
-		foundIncr = roundDec(foundIncr, -exp);
+	// boo: 10 ** -24 === 1.0000000000000001e-24
+	// this grabs the proper 1e-24 one
+	if (logBase == 10)
+		foundIncr = numIncrs[closestIdx(foundIncr, numIncrs)];
 
-	let split = scaleMin;
+	let split = foundIncr;
+	let nextMagIncr = foundIncr * logBase;
+
+	if (logBase == 10)
+		nextMagIncr = numIncrs[closestIdx(nextMagIncr, numIncrs)];
 
 	do {
-		splits.push(split);
+		if (split >= scaleMin)
+			splits.push(split);
+
 		split = split + foundIncr;
 
-		if (logBase == 10)
+		if (logBase == 10 && !fixedDec.has(split))
 			split = roundDec(split, fixedDec.get(foundIncr));
 
-		if (split >= foundIncr * logBase)
+		if (split >= nextMagIncr) {
 			foundIncr = split;
+			nextMagIncr = foundIncr * logBase;
 
+			if (logBase == 10)
+				nextMagIncr = numIncrs[closestIdx(nextMagIncr, numIncrs)];
+		}
 	} while (split <= scaleMax);
 
 	return splits;
 }
 
 export function asinhAxisSplits(self, axisIdx, scaleMin, scaleMax, foundIncr, foundSpace, forceMin) {
+	if (!isFinite(scaleMin) || !isFinite(scaleMax) || scaleMin > scaleMax)
+		return [];
+
 	let sc = self.scales[self.axes[axisIdx].scale];
 
-	let linthresh = sc.asinh;
+	let linthresh = sc._asinh;
 
-	let posSplits = scaleMax > linthresh ? logAxisSplits(self, axisIdx, max(linthresh, scaleMin), scaleMax, foundIncr, foundSpace, forceMin) : [linthresh];
+	if (scaleMin >= -linthresh && scaleMax <= linthresh)
+		return numAxisSplits(self, axisIdx, scaleMin, scaleMax, foundIncr, foundSpace, forceMin);
+
+	let posSplits = scaleMax >= linthresh ? logAxisSplits(self, axisIdx, max(linthresh, scaleMin), scaleMax, foundIncr, foundSpace, forceMin) : [];
 	let zero = scaleMax >= 0 && scaleMin <= 0 ? [0] : [];
-	let negSplits = scaleMin < -linthresh ? logAxisSplits(self, axisIdx, max(linthresh, -scaleMax), -scaleMin, foundIncr, foundSpace, forceMin): [linthresh];
+	let negSplits = scaleMin <= -linthresh ? logAxisSplits(self, axisIdx, max(linthresh, -scaleMax), -scaleMin, foundIncr, foundSpace, forceMin) : [];
 
 	return negSplits.reverse().map(v => -v).concat(zero, posSplits);
 }
@@ -601,12 +744,24 @@ const RE_12357 = /[12357]/;
 const RE_125   = /[125]/;
 const RE_1     = /1/;
 
-const _filt = (splits, distr, re, keepMod) => splits.map((v, i) => ((distr == 4 && v == 0) || i % keepMod == 0 && re.test(v.toExponential()[v < 0 ? 1 : 0])) ? v : null);
+const _filt = (splits, distr, re, keepMod, logFn) => {
+	let asinh = distr == 4;
+	// Share the asinh skip phase across signs, counting powers rather than base-10 mantissas.
+	let mag = asinh && keepMod > 1 ? floor(logFn(max(abs(splits[0]), abs(splits.at(-1))))) : null;
+
+	return splits.map((v, i) => (asinh && v == 0 ||
+		re.test(v.toExponential()[v < 0 ? 1 : 0]) &&
+		(mag == null ? i : mag - round(logFn(abs(v)))) % keepMod == 0
+	) ? v : null);
+};
 
 export function log10AxisValsFilt(self, splits, axisIdx, foundSpace, foundIncr) {
 	let axis = self.axes[axisIdx];
 	let scaleKey = axis.scale;
 	let sc = self.scales[scaleKey];
+
+	if (sc.distr == 4 && sc.min >= -sc._asinh && sc.max <= sc._asinh)
+		return splits;
 
 //	if (sc.distr == 3 && sc.log == 2)
 //		return splits;
@@ -614,21 +769,22 @@ export function log10AxisValsFilt(self, splits, axisIdx, foundSpace, foundIncr) 
 	let valToPos = self.valToPos;
 
 	let minSpace = axis._space;
+	let linthresh = sc.distr == 4 ? sc._asinh : 1;
 
-	let _10 = valToPos(10, scaleKey);
+	let _10 = valToPos(10 * linthresh, scaleKey);
 
 	let re = (
-		valToPos(9, scaleKey) - _10 >= minSpace ? RE_ALL :
-		valToPos(7, scaleKey) - _10 >= minSpace ? RE_12357 :
-		valToPos(5, scaleKey) - _10 >= minSpace ? RE_125 :
+		abs(valToPos(9 * linthresh, scaleKey) - _10) >= minSpace ? RE_ALL :
+		abs(valToPos(7 * linthresh, scaleKey) - _10) >= minSpace ? RE_12357 :
+		abs(valToPos(5 * linthresh, scaleKey) - _10) >= minSpace ? RE_125 :
 		RE_1
 	);
 
 	if (re == RE_1) {
-		let magSpace = abs(valToPos(1, scaleKey) - _10);
+		let magSpace = abs(valToPos(linthresh, scaleKey) - _10);
 
 		if (magSpace < minSpace)
-			return _filt(splits.slice().reverse(), sc.distr, re, ceil(minSpace / magSpace)).reverse(); // max->min skip
+			return _filt(splits.slice().reverse(), sc.distr, re, ceil(minSpace / magSpace), log10).reverse(); // max->min skip
 	}
 
 	return _filt(splits, sc.distr, re, 1);
@@ -637,13 +793,19 @@ export function log10AxisValsFilt(self, splits, axisIdx, foundSpace, foundIncr) 
 export function log2AxisValsFilt(self, splits, axisIdx, foundSpace, foundIncr) {
 	let axis = self.axes[axisIdx];
 	let scaleKey = axis.scale;
+	let sc = self.scales[scaleKey];
+
+	if (sc.distr == 4 && sc.min >= -sc._asinh && sc.max <= sc._asinh)
+		return splits;
+
 	let minSpace = axis._space;
 	let valToPos = self.valToPos;
+	let linthresh = sc.distr == 4 ? sc._asinh : 1;
 
-	let magSpace = abs(valToPos(1, scaleKey) - valToPos(2, scaleKey));
+	let magSpace = abs(valToPos(linthresh, scaleKey) - valToPos(2 * linthresh, scaleKey));
 
 	if (magSpace < minSpace)
-		return _filt(splits.slice().reverse(), 3, RE_ALL, ceil(minSpace / magSpace)).reverse(); // max->min skip
+		return _filt(splits.slice().reverse(), sc.distr, RE_ALL, ceil(minSpace / magSpace), log2).reverse(); // max->min skip
 
 	return splits;
 }
@@ -654,13 +816,15 @@ export function numSeriesVal(self, val, seriesIdx, dataIdx) {
 
 export const yAxisOpts = {
 	show: true,
+	dom: true,
 	scale: "y",
 	stroke: hexBlack,
 	space: 30,
+	ramp: 1,
+	exact: false,
+	nice,
 	gap: 5,
-	size: 50,
-	labelGap: 0,
-	labelSize: 30,
+	alignTo: 1,
 	labelFont,
 	side: 3,
 //	class: "y-vals",
@@ -689,14 +853,13 @@ function seriesPointsShow(self, si) {
 	let dim = abs(p1 - p0);
 
 	let s = self.series[si];
-//	const dia = ptDia(s.width, pxRatio);
-	let maxPts = dim / (s.points.space * pxRatio);
+//	const dia = ptDia(s.width, self.pxRatio);
+	let maxPts = dim / (s.points.space * self.pxRatio);
 	return idxs[1] - idxs[0] <= maxPts;
 }
 
 const facet = {
 	scale: null,
-	auto: true,
 	sorted: 0,
 
 	// internal caches
@@ -708,7 +871,6 @@ const gaps = (self, seriesIdx, idx0, idx1, nullGaps) => nullGaps;
 
 export const xySeriesOpts = {
 	show: true,
-	auto: true,
 	sorted: 0,
 	gaps,
 	alpha: 1,
@@ -720,7 +882,6 @@ export const xySeriesOpts = {
 
 export const ySeriesOpts = {
 	scale: "y",
-	auto: true,
 	sorted: 0,
 	show: true,
 	spanGaps: false,
@@ -751,7 +912,7 @@ export const ySeriesOpts = {
 export function clampScale(self, val, scaleMin, scaleMax, scaleKey) {
 /*
 	if (val < 0) {
-		let cssHgt = self.bbox.height / pxRatio;
+		let cssHgt = self.bbox.height / self.pxRatio;
 		let absPos = self.valToPos(abs(val), scaleKey);
 		let fromBtm = cssHgt - absPos;
 		return self.posToVal(cssHgt + fromBtm, scaleKey);
@@ -765,7 +926,7 @@ export const xScaleOpts = {
 	auto: true,
 	distr: 1,
 	log: 10,
-	asinh: 1,
+	asinh: null,
 	min: null,
 	max: null,
 	dir: 1,
